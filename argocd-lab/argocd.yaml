@@ -1,0 +1,60 @@
+# AppProject — restricts which repos/namespaces the apps can use
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: argocd-lab
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/Manish148/redbook.git
+  destinations:
+    - namespace: local-tf-stage
+      server: https://kubernetes.default.svc
+    - namespace: local-tf-prod
+      server: https://kubernetes.default.svc
+---
+# ArgoCD App: stage environment (watches "stage" branch)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-stage
+  namespace: argocd
+spec:
+  project: argocd-lab
+  source:
+    repoURL: https://github.com/Manish148/redbook.git
+    targetRevision: stage
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: local-tf-stage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# ArgoCD App: prod environment (watches "main" branch)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-prod
+  namespace: argocd
+spec:
+  project: argocd-lab
+  source:
+    repoURL: https://github.com/Manish148/redbook.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: local-tf-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
