@@ -1,0 +1,27 @@
+# Dev overlay — patches on top of apps/web/k8s
+# Kustomization: ArgoCD reads the base at apps/web/k8s and applies this patch.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: web
+resources:
+  - ../../k8s/namespace.yaml
+  - ../../k8s/deployment.yaml
+  - ../../k8s/service.yaml
+  # Ingress omitted in dev — you'd usually only expose staging/prod
+patches:
+  - target:
+      kind: Deployment
+      name: web
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits
+        value:
+          cpu: 100m
+          memory: 96Mi
+labels:
+  - pairs:
+      app.kubernetes.io/env: dev
+    includeSelectors: false

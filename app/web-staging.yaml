@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-staging
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/env: staging
+    app.kubernetes.io/part-of: argocd-lab
+spec:
+  project: argocd-lab
+  source:
+    # Same repo, different path — this is how multi-env works in GitOps.
+    repoURL: https://github.com/<you>/argocd-lab.git
+    targetRevision: main
+    path: apps/web/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: web
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    # Staging is usually the first to get autoSync. Dev can stay manual.
+    # automated:
+    #   prune: true
+    #   selfHeal: true

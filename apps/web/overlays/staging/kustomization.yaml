@@ -1,0 +1,21 @@
+# Staging overlay — closer to production shape
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: web
+resources:
+  - ../../k8s/namespace.yaml
+  - ../../k8s/deployment.yaml
+  - ../../k8s/service.yaml
+  - ../../k8s/ingress.yaml
+patches:
+  - target:
+      kind: Deployment
+      name: web
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 2
+labels:
+  - pairs:
+      app.kubernetes.io/env: staging
+    includeSelectors: false
