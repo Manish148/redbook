@@ -11,9 +11,9 @@ spec:
   project: argocd-lab
   source:
     # Same repo, different path — this is how multi-env works in GitOps.
-    repoURL: https://github.com/<you>/argocd-lab.git
+    repoURL: https://github.com/Manish148/redbook.git
     targetRevision: main
-    path: apps/web/overlays/staging
+    path: argocd-lab/apps/web/overlays/staging
   destination:
     server: https://kubernetes.default.svc
     namespace: web

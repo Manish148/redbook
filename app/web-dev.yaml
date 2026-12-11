@@ -14,9 +14,9 @@ spec:
     # For a local Gitea container:  http://gitea.gitea.svc.cluster.local:3000/<user>/argocd-lab.git
     # For GitHub:                    https://github.com/<you>/argocd-lab.git
     # For GitLab:                    git@gitlab.com:<group>/argocd-lab.git
-    repoURL: https://github.com/<you>/argocd-lab.git
+    repoURL: https://github.com/Manish148/redbook.git
     targetRevision: main
-    path: apps/web/overlays/dev
+    path: argocd-lab/apps/web/overlays/dev
   destination:
     server: https://kubernetes.default.svc
     namespace: web
