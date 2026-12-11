@@ -1,0 +1,34 @@
+{
+  "$schema": "https://opencode.ai/theme.json",
+  "defs": {
+    "infiniaCyan": "#00B4D8",
+    "infiniaBlue": "#0077B6",
+    "infiniaSky": "#90E0EF",
+    "night": "#0B1220",
+    "panel": "#101A2E",
+    "element": "#16233C",
+    "ink": "#E6EDF3",
+    "muted": "#8B98A9",
+    "line": "#1E2D47",
+    "green": "#3DDC97",
+    "red": "#FF6B6B",
+    "yellow": "#FFD166"
+  },
+  "theme": {
+    "primary": { "dark": "infiniaCyan", "light": "infiniaBlue" },
+    "secondary": { "dark": "infiniaBlue", "light": "infiniaCyan" },
+    "accent": { "dark": "infiniaSky", "light": "infiniaBlue" },
+    "error": { "dark": "red", "light": "red" },
+    "warning": { "dark": "yellow", "light": "yellow" },
+    "success": { "dark": "green", "light": "green" },
+    "info": { "dark": "infiniaSky", "light": "infiniaBlue" },
+    "text": { "dark": "ink", "light": "#12202F" },
+    "textMuted": { "dark": "muted", "light": "#5A6B7E" },
+    "background": { "dark": "night", "light": "#F7FAFC" },
+    "backgroundPanel": { "dark": "panel", "light": "#EDF2F7" },
+    "backgroundElement": { "dark": "element", "light": "#E2E8F0" },
+    "border": { "dark": "line", "light": "#CBD5E0" },
+    "borderActive": { "dark": "infiniaCyan", "light": "infiniaBlue" },
+    "borderSubtle": { "dark": "panel", "light": "#E2E8F0" }
+  }
+}

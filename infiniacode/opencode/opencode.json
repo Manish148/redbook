@@ -1,0 +1,62 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "infinia-atlas": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Infinia (Atlas)",
+      "options": {
+        "baseURL": "https://api-atlas.xailon.ai/v1/llm",
+        "apiKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI4YTIxNmIxZS0wN2VlLTRiNzUtOWJkOC0zMzJhYjgwZWMxYTciLCJvcmciOnsiaWQiOiIyYzVjNjFiOS0xZjE1LTRiMjctOTU1Ni1mM2U5ODg2ODdhMzIifSwiZGV2aWNlX2luc3RhbGxfaWQiOiJlYmMwMzdkOC01M2JlLTQzYmYtYTc5My1kNzhjZDdjZTA3MmUiLCJpc3MiOiJodHRwczovL2FwaS1hdGxhcy54YWlsb24uYWkiLCJhdWQiOiJhdGxhcy1jbGllbnRzIiwiaWF0IjoxNzk2OTYyMzgxLCJleHAiOjE3OTcwMDU1ODF9.-4mXXxeDlyJ42YvOk2a5eDpQP7WNAJScRPeVCzayal0"
+      },
+      "models": {
+        "atlas-galaxy": {
+          "name": "Infinia Galaxy",
+          "attachment": true,
+          "tool_call": true,
+          "limit": {
+            "context": 262144,
+            "output": 0
+          }
+        },
+        "atlas-supernova": {
+          "name": "Infinia Supernova",
+          "attachment": true,
+          "tool_call": true,
+          "limit": {
+            "context": 262144,
+            "output": 0
+          }
+        },
+        "atlas-voice": {
+          "name": "Atlas Voice",
+          "tool_call": true,
+          "limit": {
+            "context": 0,
+            "output": 0
+          }
+        }
+      }
+    }
+  },
+  "enabled_providers": [
+    "infinia-atlas"
+  ],
+  "model": "infinia-atlas/atlas-galaxy",
+  "small_model": "infinia-atlas/atlas-galaxy",
+  "mcp": {
+    "servers": {
+      "vulcan": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "vulcan-mcp-server"
+        ],
+        "environment": {
+          "VULCAN_API_URL": "https://vulcan.iamsaif.ai/api/v1",
+          "VULCAN_TOKEN": "vulcan_ak_e788072f9ea0c316503864dde7be3edfd4492041c71871d0372080116526f398"
+        }
+      }
+    }
+  }
+}

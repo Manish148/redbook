@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/v2/cli.json",
+  "theme": {
+    "name": "infinia"
+  },
+  "plugins": [
+    "./plugins/infinia-brand.tsx",
+    "./plugins/infinia-fleet-status.tsx",
+    "./plugins/infinia-login.tsx"
+  ]
+}
