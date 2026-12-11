@@ -7,6 +7,9 @@ metadata:
 spec:
   sourceRepos:
     - https://github.com/Manish148/redbook.git
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
   destinations:
     - namespace: local-tf-stage
       server: https://kubernetes.default.svc
