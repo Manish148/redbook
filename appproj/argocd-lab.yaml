@@ -10,6 +10,7 @@ spec:
   # Change to point at wherever you host this repo (GitLab, GitHub, Gitea, ...).
   sourceRepos:
     - https://github.com/Manish148/redbook.git
+    - https://Manish148:*@github.com/Manish148/redbook.git
   # Which cluster(s) apps in this project can deploy to.
   # 'in-cluster' means the ArgoCD cluster itself.
   destinations:

@@ -10,10 +10,9 @@ metadata:
 spec:
   project: argocd-lab
   source:
-    # Same repo, different path — this is how multi-env works in GitOps.
-    repoURL: https://github.com/Manish148/redbook.git
+    repoURL: https://Manish148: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@github.com/Manish148/redbook.git
     targetRevision: main
-    path: argocd-lab/apps/web/overlays/staging
+    path: apps/web/overlays/staging
   destination:
     server: https://kubernetes.default.svc
     namespace: web
@@ -21,7 +20,3 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
-    # Staging is usually the first to get autoSync. Dev can stay manual.
-    # automated:
-    #   prune: true
-    #   selfHeal: true
