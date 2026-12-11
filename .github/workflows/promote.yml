@@ -1,0 +1,38 @@
+name: Auto-promote on PR merge to develop
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [develop]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  promote:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+
+      - name: Setup Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Promote to stage
+        run: |
+          git checkout -B stage origin/stage
+          git merge origin/develop --no-edit -m "auto: promote develop to stage"
+          git push origin stage
+
+      - name: Promote to main
+        run: |
+          git checkout -B main origin/main
+          git merge origin/develop --no-edit -m "auto: promote develop to main"
+          git push origin main
