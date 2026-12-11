@@ -17,6 +17,8 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: app-dev
       server: https://kubernetes.default.svc
+    - namespace: app-prod
+      server: https://kubernetes.default.svc
 ---
 # ArgoCD App: stage environment (watches "stage" branch)
 apiVersion: argoproj.io/v1alpha1
@@ -56,6 +58,29 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: app-dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+# ArgoCD App: kustomize prod overlay (watches "main" branch)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: web-kustomize-prod
+  namespace: argocd
+spec:
+  project: argocd-lab
+  source:
+    repoURL: https://github.com/Manish148/redbook.git
+    targetRevision: main
+    path: kustomize-example/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-prod
   syncPolicy:
     automated:
       prune: true
