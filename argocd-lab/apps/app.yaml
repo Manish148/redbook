@@ -61,7 +61,7 @@ spec:
         - name: api
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 8080
+            - containerPort: 80
               name: http
           resources:
             requests: { cpu: 50m, memory: 64Mi }
@@ -79,8 +79,8 @@ spec:
     app: api
   ports:
     - name: http
-      port: 8080
-      targetPort: http
+      port: 80
+      targetPort: 80
 ---
 # Service 3: Worker
 apiVersion: apps/v1
@@ -103,7 +103,7 @@ spec:
         - name: worker
           image: nginx:1.27-alpine
           ports:
-            - containerPort: 9090
+            - containerPort: 80
               name: http
           resources:
             requests: { cpu: 50m, memory: 64Mi }
@@ -121,5 +121,5 @@ spec:
     app: worker
   ports:
     - name: http
-      port: 9090
-      targetPort: http
+      port: 80
+      targetPort: 80
