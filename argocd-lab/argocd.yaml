@@ -24,7 +24,7 @@ spec:
   source:
     repoURL: https://github.com/Manish148/redbook.git
     targetRevision: stage
-    path: apps
+    path: argocd-lab/apps
   destination:
     server: https://kubernetes.default.svc
     namespace: local-tf-stage
@@ -47,7 +47,7 @@ spec:
   source:
     repoURL: https://github.com/Manish148/redbook.git
     targetRevision: main
-    path: apps
+    path: argocd-lab/apps
   destination:
     server: https://kubernetes.default.svc
     namespace: local-tf-prod
