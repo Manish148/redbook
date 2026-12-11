@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: nginx:1.26-alpine
+          image: nginx:1.25-alpine
           ports:
             - containerPort: 80
               name: http
@@ -62,7 +62,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: nginx:1.26-alpine
+          image: nginx:1.25-alpine
           ports:
             - containerPort: 8080
               name: http
@@ -106,7 +106,7 @@ spec:
     spec:
       containers:
         - name: worker
-          image: nginx:1.26-alpine
+          image: nginx:1.25-alpine
           ports:
             - containerPort: 9090
               name: http
