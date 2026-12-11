@@ -5,6 +5,9 @@ metadata:
   name: argocd-lab
   namespace: argocd
 spec:
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
   sourceRepos:
     - https://github.com/Manish148/redbook.git
   destinations:
