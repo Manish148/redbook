@@ -1,0 +1,669 @@
+name: cluster-deploy
+
+# Build, extend or tear down the KUBERNETES CLUSTER itself.
+#
+# This is the missing half. platform-deploy.yaml installs Cloud Orbiter ONTO a
+# cluster; nothing built the cluster underneath it, so every site has done that
+# from a laptop with a fourteen-flag command and its own hand-kept list of machine
+# addresses. That is the step that has never been reproducible.
+#
+# Like platform-deploy, the workflow holds NO logic: every step is a `ckpctl` call
+# with a config file. The identical commands run at an airgapped customer site with
+# no GitHub at all, which is the point — a pipeline that is the only way to install
+# is not an install procedure, it is a dependency.
+#
+# WHAT IT DOES NOT DO: create machines. Whatever provisions them does that, and stays
+# outside this pipeline. So the token this workflow runs with cannot create or destroy
+# infrastructure, and the same workflow serves any cloud and bare metal alike.
+#
+# WHERE THE CLUSTER IS DESCRIBED: environments/<name>.json — a plain list of machines
+# and settings, committed. "Deploy to qa" therefore means something written down and
+# reviewable, rather than something in a person's shell history. How that list is
+# produced is each site's own business: the machines may be AWS or Azure instances,
+# OpenStack servers, or bare metal in a rack, and nothing here needs to know which.
+#
+# ANY NUMBER OF MASTERS. The config carries masters and workers as lists, so one
+# master or three is data, never a branch in this file. Nothing here counts them.
+#
+# Per-environment secrets live in a GitHub Environment of the same name:
+#   SSH_PRIVATE_KEY   REQUIRED. The key for the login named in the config. Building
+#                     a cluster means running kubeadm on each machine, so unlike
+#                     platform-deploy there is no API-only mode — there is no API
+#                     until this has run.
+#   REGISTRY_USER     optional: username for the registry the machines pull from
+#   REGISTRY_PASSWORD optional: its password. Reaches ckpctl as CKP_REG_PASSWORD,
+#                     never as a flag.
+#
+#                     THAT IS NOT END-TO-END PROTECTION, and this is the one place
+#                     that says so. It keeps the password out of ckpctl's OWN argv.
+#                     ckpctl then renders it into the script it runs on each
+#                     machine (containerd auth on deploy, `helm registry login`
+#                     for an offline add-on), and that whole script becomes an ssh
+#                     argv element here and a `sudo bash -c` one on the machine —
+#                     so it is readable with ps, here and there, for as long as the
+#                     step runs. Run this workflow only on a runner you would trust
+#                     with the secret itself. Staging those two paths over ssh
+#                     stdin (as registry-auth does on PR #106) is the fix, and it
+#                     is not in this change. Reported in review.
+#                     REQUIRES the --reg-pass environment fallback in buildConfig
+#                     (PR #106). Without it the password is silently dropped and
+#                     the machines are given an EMPTY login, which is worse than
+#                     none: containerd then offers a broken credential where it
+#                     would otherwise have pulled anonymously.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment — must match a GitHub Environment AND environments/<name>.json"
+        required: true
+        type: string
+      action:
+        description: "What to do"
+        required: true
+        type: choice
+        options: [status, preflight, create, registry, addons, destroy]
+        default: status
+      addons:
+        description: "Comma-separated add-ons for action=addons (empty = whatever the config lists)"
+        required: false
+        type: string
+        default: ""
+      ckpctl_ref:
+        description: >-
+          Build ckpctl from this branch, tag or SHA. Empty uses main. Use it to try a
+          change before it is merged — otherwise every pull request is untestable here.
+        required: false
+        type: string
+        default: ""
+      runner:
+        description: "Runner label. Must be able to reach the machines — check with runner-reachability.yaml"
+        required: false
+        type: string
+        default: "self-hosted"
+      confirm:
+        description: "For destroy ONLY: type the environment name again to confirm"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Never two of these on one environment at once. Queued rather than cancelled: a
+# half-built cluster is worse than a slow one, and kubeadm does not enjoy being
+# interrupted between the control-plane init and the joins.
+concurrency:
+  group: cluster-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  cluster:
+    runs-on: ${{ inputs.runner }}
+    # Binds this environment's secrets, and is also where a required reviewer is
+    # configured — which is how `destroy` gets a human in front of it.
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 90
+    steps:
+      - name: check the inputs make sense together
+        env:
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          # destroy takes a cluster apart. A dropdown default and one wrong click
+          # should not be able to do that, so the environment name must be typed
+          # again. The GitHub Environment reviewer is the other half of this; both,
+          # because a reviewer approving a queue of runs is not really reading them.
+          if [ "$ACTION" = destroy ] && [ "$CONFIRM" != "$ENVIRONMENT" ]; then
+            echo "::error::destroy needs 'confirm' set to the environment name ($ENVIRONMENT). Got: '${CONFIRM:-<empty>}'"
+            exit 1
+          fi
+          if [ "$ACTION" != destroy ] && [ -n "$CONFIRM" ]; then
+            echo "::notice::'confirm' is only used by destroy; ignoring it."
+          fi
+
+          # The environment name becomes a FILE PATH — environments/<name>.json —
+          # and it arrived unvalidated, so `../../examples/foo` read a config from
+          # outside the directory while the job stayed bound to a different
+          # GitHub Environment. Config from one place, secrets from another, which
+          # is precisely what binding them to a name was for. It is also
+          # interpolated into log messages and file names throughout, so
+          # constraining it once here is worth more than escaping it everywhere.
+          # Reported in review.
+          case "$ENVIRONMENT" in
+            *[!A-Za-z0-9._-]*|""|.|..|-*)
+              echo "::error::environment name '${ENVIRONMENT}' is not usable."
+              echo "It names a file in environments/ and a GitHub Environment, so it may contain only"
+              echo "letters, digits, dot, underscore and hyphen, and may not start with a hyphen."
+              exit 1 ;;
+          esac
+
+      - name: decide which ckpctl commit may be built
+        id: ref
+        env:
+          WANTED: ${{ inputs.ckpctl_ref }}
+          ALLOW_UNREVIEWED: ${{ vars.ALLOW_UNREVIEWED_CKPCTL_REF }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          # ckpctl_ref names code that is BUILT AND RUN with this environment's ssh
+          # key and registry password. Branch protection does not help here: it
+          # judges the ref the workflow itself runs from, not this second checkout,
+          # so an unmerged branch could read both secrets and send them anywhere.
+          #
+          # So an unreviewed ref is a per-environment PERMISSION, not a free-text
+          # input. An environment that holds credentials for anything that matters
+          # simply does not set the variable, and can then only ever build main.
+          # Reported in review.
+          if [ -z "${WANTED:-}" ]; then
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The variable must NAME this environment, not say "true".
+          #
+          # `vars` merges repository-level and environment-level variables and
+          # gives no way to tell them apart, so a single repository variable set
+          # to true would have enabled unreviewed builds for EVERY environment —
+          # the opposite of the per-environment permission this is documented as.
+          # A value that has to equal the environment name can only ever match
+          # one, so a repository-wide grant is not expressible. Reported in
+          # review.
+          if [ "${ALLOW_UNREVIEWED:-}" != "$ENVIRONMENT" ]; then
+            echo "::error::environment '${ENVIRONMENT}' does not allow building an unmerged ckpctl ref."
+            echo "You asked for '${WANTED}'. Code from that ref would run here with this environment's"
+            echo "SSH key and registry password, and nothing has reviewed it."
+            echo "To allow it, set ALLOW_UNREVIEWED_CKPCTL_REF=${ENVIRONMENT} as a variable ON the"
+            echo "'${ENVIRONMENT}' GitHub Environment — do that only where the credentials are disposable."
+            echo "The value is the environment's own name on purpose: a repository-wide variable would"
+            echo "otherwise grant this everywhere at once."
+            exit 1
+          fi
+          echo "::warning::building UNREVIEWED ref '${WANTED}'. It runs with this environment's secrets."
+          echo "ref=${WANTED}" >> "$GITHUB_OUTPUT"
+
+      - name: check out ckpctl
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          path: ckpctl-src
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ckpctl-src/go.mod
+
+      - name: build ckpctl
+        id: build
+        env:
+          PICKED_REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          set -euo pipefail
+          cd ckpctl-src
+          # Through the Makefile so the binary carries the same version, commit and
+          # date stamps a release does; a binary reporting "dev" tells you nothing
+          # about what just touched the cluster.
+          make build VERSION="$PICKED_REF"
+          install -m 0755 dist/ckpctl "$RUNNER_TEMP/ckpctl"
+          CKPCTL_SHA="$(git rev-parse HEAD)"
+          echo "built ckpctl from ${PICKED_REF} at ${CKPCTL_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+          # Carried forward so the checkpoint can be keyed to the CODE as well as
+          # the config — see the fingerprint below.
+          echo "ckpctl_sha=$CKPCTL_SHA" >> "$GITHUB_OUTPUT"
+
+          # Record whether this build reads CKP_REG_PASSWORD. The check is made
+          # here, where the binary is, and ACTED ON later — only by the actions
+          # that pass a password, and only when one is configured.
+          #
+          # It was a hard prerequisite for every dispatch, and that broke all of
+          # them, `status` included: the fallback lands with PR #106, so on this
+          # branch the string is absent and the gate failed a read-only action
+          # that never touches a password. Second guard today that I verified
+          # against my assumption instead of against the branch it lives on.
+          # Reported in review.
+          if "$RUNNER_TEMP/ckpctl" deploy --help 2>&1 | grep -q "CKP_REG_PASSWORD"; then
+            echo "env_password=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "env_password=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::this ckpctl build does not read CKP_REG_PASSWORD (it arrives with PR #106)."
+            echo "Actions that need a registry password will refuse rather than send an empty one."
+          fi
+
+      - name: find this environment's cluster config
+        id: cfg
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          CFG="ckpctl-src/environments/${ENVIRONMENT}.json"
+          if [ ! -f "$CFG" ]; then
+            echo "::error::no cluster config at environments/${ENVIRONMENT}.json"
+            echo "Add one listing this cluster's machines and settings, and commit it."
+            echo "See environments/README.md for the format."
+            exit 1
+          fi
+          # Absolute: later steps run from a directory of their own, so a
+          # workspace-relative path would not resolve there.
+          CFG="$(cd "$(dirname "$CFG")" && pwd)/$(basename "$CFG")"
+
+          # Fold in <name>.settings.json, if there is one.
+          #
+          # README.md documented this split — machines in one file, decisions in
+          # the other — but NOTHING read the settings file. Changing k8s_version
+          # there did exactly nothing, which is the worst possible outcome for a
+          # file whose entire purpose is to be edited. Reported in review.
+          #
+          # Settings WIN. <name>.json is generated from whatever provisions the
+          # machines and is authoritative about them; the settings file is the
+          # hand-edited decision, and a decision that loses to a generated file is
+          # not a decision.
+          SETTINGS="ckpctl-src/environments/${ENVIRONMENT}.settings.json"
+          if [ -f "$SETTINGS" ]; then
+            SETTINGS="$(cd "$(dirname "$SETTINGS")" && pwd)/$(basename "$SETTINGS")"
+            COMPOSED="$RUNNER_TEMP/${ENVIRONMENT}.composed.json"
+            # The SAME script the README tells an operator to run by hand.
+            #
+            # This was an inline python block, and the README printed a
+            # one-liner beside it that did not implement the machine-list
+            # refusal — so a stale `masters` in a settings file was refused in
+            # CI and silently accepted by hand, which is the worse way round.
+            # One implementation, used by both. Reported in review.
+            python3 ckpctl-src/hack/compose-environment.py "$CFG" "$SETTINGS" "$COMPOSED"
+            echo "composed $(basename "$CFG") + $(basename "$SETTINGS")"
+            CFG="$COMPOSED"
+          fi
+          # The directory the COMMITTED files live in. $CFG may be a composed
+          # copy under RUNNER_TEMP, so anything resolved relative to a committed
+          # file has to use this instead.
+          echo "envdir=$(cd "ckpctl-src/environments" && pwd)" >> "$GITHUB_OUTPUT"
+          echo "config=$CFG" >> "$GITHUB_OUTPUT"
+          # Say what is about to be built, before building it. A config pointing at
+          # the wrong machines is the failure that costs a day, and it is visible
+          # here in two lines.
+          python3 - "$CFG" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          c = json.load(open(sys.argv[1]))
+          m = [n.get("mgmt_ip") for n in c.get("masters", [])]
+          w = [n.get("mgmt_ip") for n in c.get("workers", [])]
+          print("### Cluster this run will act on\n")
+          print(f"- **{len(m)} master(s)**: {', '.join(m) or 'NONE'}")
+          print(f"- **{len(w)} worker(s)**: {', '.join(w) or 'none'}")
+          print(f"- Kubernetes `{c.get('k8s_version','?')}`, network `{c.get('cni','?')}`")
+          print(f"- cluster address `{c.get('vip') or 'none (single master)'}`")
+          PY
+          # The path is an ARGUMENT. Interpolating it into the program text let an
+          # environment name containing a quote close the string and run whatever
+          # followed — as Python, on the runner, before the ssh key is written but
+          # in time to replace the binary that later reads it. Reported in review.
+          python3 - "$CFG" <<'PY'
+          import json, sys
+          c = json.load(open(sys.argv[1]))
+          if not c.get("masters"):
+              sys.exit("config has no masters — nothing to build")
+          print(f"config names {len(c['masters'])} master(s), {len(c.get('workers', []))} worker(s)")
+          PY
+
+      - name: write the ssh key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SSH_PRIVATE_KEY" ]; then
+            echo "::error::environment '$ENVIRONMENT' has no SSH_PRIVATE_KEY."
+            echo "Building a cluster runs kubeadm on each machine — there is no API to use until it has."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/id_cluster"
+          chmod 600 "$RUNNER_TEMP/id_cluster"
+
+      - name: run the action
+        env:
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          CFG: ${{ steps.cfg.outputs.config }}
+          ENVDIR: ${{ steps.cfg.outputs.envdir }}
+          ENV_PASSWORD: ${{ steps.build.outputs.env_password }}
+          CKPCTL_SHA: ${{ steps.build.outputs.ckpctl_sha }}
+          ADDONS: ${{ inputs.addons }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          CK="$RUNNER_TEMP/ckpctl"
+
+          # Everything this run writes goes in a directory of its own.
+          #
+          # A self-hosted runner keeps its working directory between jobs, and the
+          # checkout step only cleans ckpctl-src — so run logs from earlier jobs,
+          # for OTHER environments, sat in the same place the log artifact is
+          # collected from and were uploaded with this run's. Reported in review.
+          RUNDIR="$RUNNER_TEMP/run"
+          rm -rf "$RUNDIR"
+          mkdir -p "$RUNDIR"
+          cd "$RUNDIR"
+
+          # The checkpoint is per environment, and deliberately NOT in the run
+          # directory: resuming an interrupted create is the reason it exists.
+          # It used to be ckpctl's default `./ckpctl-state.json` in a directory
+          # shared by every environment on this runner, so a completed checkpoint
+          # from a DIFFERENT cluster was loaded and every phase skipped against the
+          # config actually selected. Reported in review.
+          STATEDIR="$GITHUB_WORKSPACE/cluster-state/$ENVIRONMENT"
+          mkdir -p "$STATEDIR"
+          STATE="$STATEDIR/ckpctl-state.json"
+
+          # Keyed to the CONFIG **and the ckpctl commit**, not just the
+          # environment name.
+          #
+          # A checkpoint says which phases are done. Reusing one after the config
+          # changed — new machines, a different Kubernetes version — made ckpctl
+          # skip phases that had never run against THIS target, and the run went
+          # green having done almost nothing. The fingerprint is the composed
+          # config, so any change to it retires the checkpoint. Reported in
+          # review.
+          #
+          # The COMMIT matters for the same reason and was missing. ckpctl_ref
+          # exists so a branch can be tried against a real cluster; with the
+          # checkpoint keyed to the config alone, dispatching a different ref
+          # after one successful create reused the completed-phase map and
+          # skipped every phase — so the code selected specifically for testing
+          # never ran, and the run went green having proved nothing about it.
+          # That defeats the one feature the ref selector is for. Reported in
+          # review.
+          FP="$(printf '%s\n%s' "$(sha256sum "$CFG" | cut -d" " -f1)" "$CKPCTL_SHA" | sha256sum | cut -d" " -f1)"
+          FPFILE="$STATEDIR/config.sha256"
+          # ONLY for create, which is the only action that writes a checkpoint.
+          #
+          # This ran before the action switch, so it ran for every action — and
+          # the default, `status`, is documented as changing nothing. Pointing
+          # status at an environment whose config had moved on quietly retired a
+          # valid checkpoint. Worse for destroy: it reads the same state to know
+          # what it is tearing down, and this would have taken it away first.
+          # Reported in review.
+          if [ "$ACTION" = create ]; then
+            if [ -f "$STATE" ] && [ "$(cat "$FPFILE" 2>/dev/null)" != "$FP" ]; then
+              echo "::notice::the cluster config changed since the last run — starting from the first phase."
+              echo "The previous checkpoint described a different config and reusing it would skip phases that never ran against this one."
+              mv "$STATE" "$STATE.superseded-$(date -u +%Y%m%d-%H%M%S)"
+            fi
+            printf '%s\n' "$FP" > "$FPFILE"
+          fi
+
+          # Resume is best-effort and runner-local: this lives in the runner's
+          # workspace, so a re-run landing on a different runner in a self-hosted
+          # pool simply starts from the first phase. That is slower, never wrong —
+          # every phase is re-runnable, which is what the checkpoint is an
+          # optimisation over.
+
+          # Give every machine the login it needs for private images.
+          #
+          # Skipped, loudly, when the environment has no registry credentials —
+          # plenty of clusters pull anonymously and that is a valid state. What
+          # must never happen is writing an EMPTY password, which containerd then
+          # offers as a broken login instead of falling back to anonymous; ckpctl
+          # refuses that outright now.
+          #
+          # The password goes through the environment, never the command line —
+          # which keeps it out of ckpctl's own argv and no further. See the header:
+          # it still reaches the ssh and sudo argv inside the script ckpctl runs.
+          # Anonymous means NEITHER is set. Exactly one set is a mistake — a
+          # mistyped secret name, or a password added and the username forgotten —
+          # and the old test treated it as the anonymous case, so the run reported
+          # success and the machines silently got no login at all. That is the same
+          # class of silent-empty-credential failure the check below exists for.
+          # Reported in review.
+          have_registry_creds() {
+            if [ -n "${REGISTRY_USER:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
+              # Only NOW does the build's support matter. Sending a password to a
+              # ckpctl that ignores the variable writes an EMPTY login to every
+              # machine, which containerd then offers instead of falling back to
+              # anonymous — silent, and visible days later on the machines.
+              if [ "${ENV_PASSWORD:-yes}" != "yes" ]; then
+                echo "::error::this environment has a registry password, but this ckpctl build does not read CKP_REG_PASSWORD."
+                echo "Passing it would give every machine an EMPTY login, which is worse than none."
+                echo "Merge or build PR #106 (the --reg-pass environment fallback), or remove REGISTRY_USER/REGISTRY_PASSWORD to pull anonymously."
+                exit 1
+              fi
+              return 0
+            fi
+            if [ -n "${REGISTRY_USER:-}" ] || [ -n "${REGISTRY_PASSWORD:-}" ]; then
+              local missing="REGISTRY_PASSWORD"
+              [ -n "${REGISTRY_USER:-}" ] || missing="REGISTRY_USER"
+              echo "::error::environment '$ENVIRONMENT' sets only half a registry credential — ${missing} is empty."
+              echo "Set both, or neither for anonymous pulls. Proceeding would give every machine no login"
+              echo "while reporting success, and the failure would surface later on the machines."
+              exit 1
+            fi
+            return 1
+          }
+
+          # The config must NAME the registry these credentials are for.
+          #
+          # Split out of registry_login and called before `deploy` as well, because
+          # the check only ran afterwards: a config with credentials but no
+          # registry deployed a whole cluster successfully and then failed here,
+          # leaving a built cluster behind a red workflow and no obvious way to
+          # tell that only the credential step failed. The committed configs name
+          # no registry, so any environment holding credentials hit it. Fail
+          # before touching the machines. Reported in review.
+          require_registry_name() {
+            local reg
+            reg="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("registry") or "")' "$CFG")"
+            if [ -z "$reg" ]; then
+              echo "::error::this environment has registry credentials but $(basename "$CFG") names no registry." >&2
+              echo "ckpctl would resolve one itself, and not necessarily the one these credentials are for," >&2
+              echo "so the login would be filed under the wrong host and every pull would look 401." >&2
+              echo "Add \"registry\" to the environment config, or remove REGISTRY_USER/REGISTRY_PASSWORD" >&2
+              echo "to pull anonymously." >&2
+              return 1
+            fi
+            printf '%s' "$reg"
+          }
+
+          registry_login() {
+            if ! have_registry_creds; then
+              echo "::notice::no REGISTRY_USER/REGISTRY_PASSWORD for this environment — the machines will pull anonymously."
+              echo "If this cluster needs a private registry, add both to the '$ENVIRONMENT' environment and re-run with action=registry."
+              return 0
+            fi
+            # The path is passed as an ARGUMENT, not interpolated into the
+            # program text — the quoting for that is unreadable and a path with a
+            # quote in it would break out of it.
+            # NO default. ckpctl resolves an absent registry itself, and not to
+            # Docker Hub: ApplyDefaults picks the CKP registry for a BYOH config
+            # and the public image registry for an online non-BYOH one. Guessing
+            # docker.io here filed the credential under a host nothing pulls
+            # from, which looks exactly like a wrong password. If the config does
+            # not name one, say so rather than pick. Reported in review.
+            local reg
+            reg="$(require_registry_name)" || exit 1
+            echo "giving every machine a login for $reg"
+            CKP_REG_PASSWORD="$REGISTRY_PASSWORD" \
+              "$CK" registry-auth --registry "$reg" --reg-user "$REGISTRY_USER" "${COMMON[@]}"
+          }
+          # --ssh-key overrides whatever path the committed config names, because
+          # that path is the ONE thing that cannot be right in both places: the
+          # config is written for a person's laptop and this runs on a runner.
+          COMMON=(--cluster-config "$CFG" --ssh-key "$RUNNER_TEMP/id_cluster")
+
+          case "$ACTION" in
+            status)
+              # Read-only, and deliberately the default so an accidental Run does
+              # nothing. `info`, NOT `validate`: validate answers "could a cluster
+              # be built here", and part of that is refusing to build on a VIP
+              # something already answers on. On a healthy running cluster with
+              # kube-vip, that is exactly what a healthy cluster looks like — so
+              # the default action FAILED on every working cluster it was pointed
+              # at. Reported in review.
+              "$CK" info "${COMMON[@]}"
+              ;;
+            preflight)
+              # The pre-deploy gate, which is a different question from status and
+              # is what validate is actually for: the same checks a create runs
+              # first, without changing anything.
+              "$CK" validate "${COMMON[@]}"
+              ;;
+            create)
+              # deploy needs the credential ITSELF, before anything else does.
+              # It authenticates to fetch the bundle, and the baseline writes
+              # containerd auth on each machine before kubeadm and the CNI pull
+              # their images. Handing it over only afterwards meant a cluster on a
+              # private registry failed during deploy and never reached the line
+              # below. Reported in review.
+              #
+              # Via the environment, which keeps it out of ckpctl's OWN argv — and
+              # no further, exactly as on the add-on path below. deploy renders the
+              # credential into the containerd-auth script it runs on each machine,
+              # and that script becomes an ssh argv element here and a `sudo bash
+              # -c` one there, so it is readable with ps in both places while the
+              # deploy runs. The earlier wording here read as though the
+              # environment route removed the exposure; it removes one hop of it.
+              # Reported in review.
+              # BEFORE deploy: this run will need to file a login afterwards, and
+              # discovering the config cannot support that only after the cluster
+              # exists is the wrong order. Reported in review.
+              if have_registry_creds; then
+                require_registry_name >/dev/null || exit 1
+                CKP_REG_PASSWORD="$REGISTRY_PASSWORD" \
+                  "$CK" deploy "${COMMON[@]}" --state "$STATE" --reg-user "$REGISTRY_USER"
+              else
+                "$CK" deploy "${COMMON[@]}" --state "$STATE"
+              fi
+              # And again afterwards, because the two are not the same job. deploy
+              # uses the credential to pull; this WRITES it into containerd on each
+              # machine so later pulls work — a step platform-deploy cannot do,
+              # since it edits a file on each machine and there is no Kubernetes
+              # API for that. A cluster that never gets it looks fine until the
+              # first private image, then fails on the machines long after the
+              # pipeline said success.
+              registry_login
+              ;;
+            registry)
+              # Also on its own, for when the registry or the password changes and
+              # the cluster does not need rebuilding.
+              registry_login
+              ;;
+            addons)
+              LIST="${ADDONS:-}"
+              if [ -z "$LIST" ]; then
+                # Argument, not interpolation — same reason as the config summary
+                # above. Reported in review.
+                LIST="$(python3 -c 'import json,sys; print(",".join(json.load(open(sys.argv[1])).get("addons") or []))' "$CFG")"
+              fi
+              # Split FIRST, then decide whether there is anything to install.
+              #
+              # The emptiness test used to run on the raw string, so " , " passed
+              # it — every entry was then skipped by the loop below and the action
+              # exited 0 having installed nothing. A run that reports success
+              # without doing the thing is the failure shape this whole workflow
+              # keeps being corrected for. Reported in review.
+              IFS=',' read -ra RAW <<< "$LIST"
+              A=()
+              for a in "${RAW[@]}"; do
+                a="$(echo "$a" | tr -d '[:space:]')"
+                [ -n "$a" ] || continue
+                A+=("$a")
+              done
+              if [ ${#A[@]} -eq 0 ]; then
+                echo "::error::no add-ons to install."
+                # Branch explicitly. The one-line parameter expansion printed the
+                # literal text '$ADDONS' and then the value after it, so a
+                # whitespace-only input produced a message that made no sense.
+                # Reported in review.
+                if [ -n "${ADDONS:-}" ]; then
+                  echo "The 'addons' input was '${ADDONS}', which names none once separators and spaces are removed."
+                else
+                  echo "The 'addons' input was empty, and the selected config lists no add-ons either."
+                fi
+                exit 1
+              fi
+              echo "installing ${#A[@]}: ${A[*]}"
+              # One at a time, so a failure names WHICH add-on failed rather than
+              # ending a combined run with a single unattributed error.
+              for a in "${A[@]}"; do
+                echo "::group::addon $a"
+                # The values file this config names for THIS add-on. Without it,
+                # an add-on that needs site values installed with catalog defaults
+                # or failed — while the config that named them sat right there.
+                # `addon install` reads only the explicit --values flag, so the
+                # mapping has to be resolved here. Reported in review.
+                VALS="$(python3 -c 'import json,sys; print((json.load(open(sys.argv[1])).get("addon_values") or {}).get(sys.argv[2],""))' "$CFG" "$a")"
+                VOPT=()
+                if [ -n "$VALS" ]; then
+                  # Relative to the config file, which is where a committed values
+                  # file lives; an absolute path is used as given.
+                  # Beside the COMMITTED config, not beside $CFG. When a
+                  # settings file exists, $CFG is the composed copy in a
+                  # temporary directory, so every relative values path failed
+                  # its existence check there. Reported in review.
+                  case "$VALS" in
+                    /*) : ;;
+                    *) VALS="$ENVDIR/$VALS" ;;
+                  esac
+                  [ -f "$VALS" ] || { echo "::error::addon $a names values file $VALS, which does not exist"; exit 1; }
+                  echo "  values: $VALS"
+                  VOPT=(--values "$VALS")
+                fi
+                # And the registry credential, for the same reason create needs
+                # it: add-on charts and images come from the same private registry,
+                # and a standalone `addons` run was given neither, so it could not
+                # pull them even where the environment had the secrets.
+                #
+                # Through the environment, which keeps it out of ckpctl's OWN argv
+                # — and no further. An offline add-on install renders the password
+                # into `helm registry login -p <password>` inside the script it
+                # runs on the node (internal/addon/addon.go), and that script
+                # becomes an ssh argv element and a remote `sudo bash -c` one, so
+                # it is readable with ps on this runner and on the node for as
+                # long as the install runs. The earlier wording here claimed the
+                # protection was end-to-end; it is not, and staging the add-on
+                # path over stdin is a change of its own. Reported in review.
+                if have_registry_creds; then
+                  CKP_REG_PASSWORD="$REGISTRY_PASSWORD" \
+                    "$CK" addon install "$a" "${COMMON[@]}" "${VOPT[@]}" --reg-user "$REGISTRY_USER"
+                else
+                  "$CK" addon install "$a" "${COMMON[@]}" "${VOPT[@]}"
+                fi
+                echo "::endgroup::"
+              done
+              ;;
+            destroy)
+              "$CK" uninstall --yes "${COMMON[@]}" --state "$STATE"
+              ;;
+            *)
+              echo "::error::unknown action: $ACTION"; exit 1 ;;
+          esac
+
+      - name: record what the cluster looks like now
+        if: always()
+        env:
+          CFG: ${{ steps.cfg.outputs.config }}
+        run: |
+          {
+            echo "### After"
+            echo '```'
+            # info, not validate — the same reason as the status action. After a
+            # successful create the VIP is answering BY DESIGN, and validate calls
+            # that an error, so the summary of a perfect run read as a failure.
+            "$RUNNER_TEMP/ckpctl" info --cluster-config "$CFG" \
+              --ssh-key "$RUNNER_TEMP/id_cluster" 2>&1 || echo "state unavailable"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: remove the credentials from the runner
+        # A self-hosted runner keeps its working directory between jobs, so anything
+        # left here is readable by whatever workflow runs on it next.
+        if: always()
+        run: rm -f "$RUNNER_TEMP/id_cluster"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cluster-log-${{ inputs.environment }}-${{ inputs.action }}
+          # From this run's own directory, so an earlier job's transcript for a
+          # different environment cannot be swept up with it. Reported in review.
+          path: ${{ runner.temp }}/run/ckpctl-run-*.log
+          if-no-files-found: ignore

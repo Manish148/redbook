@@ -1,0 +1,14 @@
+#!/bin/bash
+A=7
+
+sudo docker build -t kubernetes-tuning-operator:v0.$A .
+
+sudo docker save kubernetes-tuning-operator:v0.$A -o /tmp/kubernetes-tuning-operator.tar
+
+sudo chmod 644 /tmp/kubernetes-tuning-operator.tar
+
+for i in master1 master2 master3 worker1 worker2 worker3 ;do ssh $i sudo crictl rmi docker.io/library/kubernetes-tuning-operator:v0.$A;done
+
+for i in master1 master2 master3 worker1 worker2 worker3 ;do scp /tmp/kubernetes-tuning-operator.tar $i:/tmp;done
+
+for i in master1 master2 master3 worker1 worker2 worker3 ;do ssh $i sudo ctr -n k8s.io images import /tmp/kubernetes-tuning-operator.tar;done

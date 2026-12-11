@@ -1,0 +1,35 @@
+# monitoring — starter values for `ckpctl addon install monitoring --values examples/monitoring-values.yaml`
+# Plain-Prometheus stack (no prometheus-operator/ServiceMonitor CRDs): extra scrape targets are
+# added as classic scrape_configs under prometheus.extraScrapeConfigs.
+#
+# NOTE on extending later: `--set-file prometheus.extraScrapeConfigs=<file>` REPLACES the whole
+# value — keep ONE cumulative file with ALL extra jobs and re-apply it. The config-reloader
+# sidecar picks changes up in ~1 minute; no restart, history stays on the PVC.
+
+global:
+  victoriaMetrics: {enabled: false}
+  vmalert: {enabled: false}
+  prometheus: {enabled: true}
+
+prometheus:
+  serviceAccounts:
+    server: {create: true, name: prometheus-k8s}
+  # scrape KubeVirt VM metrics when KubeVirt is installed (harmless otherwise — the
+  # keep-filter simply matches nothing):
+  extraScrapeConfigs: |
+    - job_name: kubevirt
+      scheme: https
+      honor_labels: true
+      tls_config:
+        insecure_skip_verify: true
+      kubernetes_sd_configs:
+        - role: endpoints
+          namespaces:
+            names: ['kubevirt']
+      relabel_configs:
+        - source_labels: [__meta_kubernetes_service_label_prometheus_kubevirt_io]
+          regex: 'true'
+          action: keep
+        - source_labels: [__meta_kubernetes_endpoint_port_name]
+          regex: 'metrics'
+          action: keep

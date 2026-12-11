@@ -1,0 +1,8 @@
+# snapshot-controller (external-snapshotter v8.5.0 manifests) — image list for
+# airgap bundling. Source: the embedded manifest ckpctl applies
+# (internal/addon/snapshot-controller-setup-v8.5.0.yaml) — the v8.5.0 release
+# manifest pins controller image v8.4.0 upstream; do not "fix" the mismatch.
+# rook-ceph's PreApply deploys the same controller — bundle this list for
+# rook-ceph bakes too (rook-ceph.txt now includes it) and for standalone
+# installs (velero CSI, lightbits, cinder).
+registry.k8s.io/sig-storage/snapshot-controller:v8.4.0

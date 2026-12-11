@@ -1,0 +1,15 @@
+# Kube-OVN v1.16.2 — image list for airgap bundling.
+#
+# NOT needed for `ckpctl bundle create --cni kubeovn` anymore — it now fetches
+# the pinned chart + this exact image list automatically at bake time (see
+# internal/pack/kubeovn.go). Kept as a reference / offline fallback for a
+# bake box with no network access to kubeovn.github.io: pass explicitly with
+# --images (and --charts <kube-ovn-*.tgz> pulled by hand) to skip the
+# auto-fetch.
+#
+# Rendered (not hand-written) on 2026-08-09 via:
+#   helm repo add kube-ovn https://kubeovn.github.io/kube-ovn
+#   helm template kube-ovn kube-ovn/kube-ovn --version v1.16.2 \
+#     | grep -oE '"?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[a-zA-Z0-9_.-]+)+:[a-zA-Z0-9._-]+"?' | tr -d '"' | sort -u
+docker.io/kubeovn/kube-ovn:v1.16.2
+docker.io/kubeovn/vpc-nat-gateway:v1.16.2

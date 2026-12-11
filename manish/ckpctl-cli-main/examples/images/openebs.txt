@@ -1,0 +1,15 @@
+# openebs chart 4.1.0 (LocalPV-hostpath engine only) — image list for airgap bundling.
+#
+# Derived 2026-07-13 from the chart source at the pinned version + the catalog
+# values (which pin every image):
+#   helm pull oci://registry-1.docker.io/coredgehelm/openebs --version 4.1.0
+#   charts/localpv-provisioner/values.yaml -> localpv.image / helperPod.image (tag 4.1.0)
+#   values.yaml -> preUpgradeHook.image (hook runs on UPGRADES only)
+#
+# UPSTREAM images on purpose: docker.io/coredgeio hosts NONE of the openebs
+# images (provisioner-localpv / linux-utils / upgrade-hook repos absent,
+# verified 2026-07-13 — live ImagePullBackOff). bitnami/kubectl was purged from
+# Docker Hub (Bitnami catalog move) -> the relocated bitnamilegacy copy.
+docker.io/openebs/provisioner-localpv:4.1.0
+docker.io/openebs/linux-utils:4.1.0
+docker.io/bitnamilegacy/kubectl:1.25.15

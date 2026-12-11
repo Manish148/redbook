@@ -1,0 +1,40 @@
+#!/bin/bash
+#set -x
+M1=192.168.122.211
+M2=192.168.122.90
+M3=192.168.122.214
+W1=192.168.122.138
+W2=192.168.122.34
+W3=192.168.122.2
+
+rm -vf ckpctl-run-* ckpctl-state.json
+ckpctl deploy --byoh --os ubuntu --cni kubeovn --k8s-version 1.35.6 --masters 192.168.122.211,192.168.122.90,192.168.122.214  --workers 192.168.122.138,192.168.122.34,192.168.122.2 -ssh-user ubuntu -ssh-password redhat --vip 192.168.122.100
+
+#ckpctl deploy --byoh --os ubuntu --cni kubeovn --k8s-version 1.35.6 --masters $M1,$M2,$M3 --workers $W1,$W2,$W3 --ssh-key /home/ubuntu/.ssh/ckp_lab
+
+#ckpctl deploy --byoh --os ubuntu --cni kubeovn --k8s-version 1.35.6 --masters 192.168.100.11,192.168.100.37 --workers 192.168.100.41,192.168.100.16,192.168.100.15 --ssh-key /home/ubuntu/.ssh/ckp_lab
+
+#ckpctl addon install cdi
+#echo
+#ckpctl addon install kubevirt
+#echo
+#ckpctl addon install multus
+#echo
+#ckpctl addon install nfs-csi
+#echo
+#ckpctl addon install ceph-csi-cephfs
+#echo
+#ckpctl addon install ceph-csi-rbd
+#echo
+#ckpctl addon install snapshot-controller
+#echo
+#echo "kubectl apply -f ceph-csi-config.yaml"
+#echo
+#echo "sudo cephadm shell -- ceph auth get-key client.k8s-rbd;echo"
+#echo ""
+#echo "kubectl apply -f secondary-subnet.yaml"
+#echo
+#kubectl apply -f nfs-storageclass.yaml
+#kubectl apply -f secondary-subnet.yaml
+#kubectl apply -f dv-volumes.yaml
+#kubectl apply -f nfs-volumeSnapshotClass.yaml

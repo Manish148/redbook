@@ -1,0 +1,24 @@
+apiVersion: tuning.ckp.local/v1alpha1
+kind: NodeTuning
+metadata:
+  name: control-plane-tuning
+
+spec:
+  profile: kubernetes-control-plane
+
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+
+---
+apiVersion: tuning.ckp.local/v1alpha1
+kind: NodeTuning
+metadata:
+  name: worker-tuning
+
+spec:
+  profile: kubernetes-worker
+
+  nodeSelector:
+    node-role.kubernetes.io/worker: worker
+  sysctl:
+    net.ipv4.ip_forward: "1"

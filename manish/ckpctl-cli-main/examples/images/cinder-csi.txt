@@ -1,0 +1,21 @@
+# cinder-csi (openstack-cinder-csi chart) — image list for airgap bundling.
+# UPSTREAM images (registry.k8s.io) on purpose: docker.io/coredgeio has NO
+# cinder-csi-plugin repo and is missing livenessprobe:v2.17.0 (verified +
+# field-hit as ImagePullBackOff "insufficient_scope", 2026-07-13; the ansible
+# flow fails identically). All 14 repo:tag combinations below/in the notes were
+# verified live on registry.k8s.io before pinning.
+#
+# DEFAULT set = chart 2.35.0 (k8s 1.35). The chart version — and these tags —
+# auto-select from the cluster's k8s minor (internal/addon/csi.go):
+#   k8s 1.35  -> chart 2.35.0 (this list)
+#   k8s 1.34  -> chart 2.34.1 (csi-snapshotter v8.3.0, plugin v1.34.1)
+#   k8s <=1.33 -> chart 2.33.1 (attacher v4.7.0, provisioner v5.1.0,
+#     snapshotter v8.1.0, resizer v1.12.0, livenessprobe v2.14.0,
+#     registrar v2.12.0, plugin v1.33.1)
+registry.k8s.io/sig-storage/csi-attacher:v4.10.0
+registry.k8s.io/sig-storage/csi-provisioner:v5.3.0
+registry.k8s.io/sig-storage/csi-snapshotter:v8.4.0
+registry.k8s.io/sig-storage/csi-resizer:v1.14.0
+registry.k8s.io/sig-storage/livenessprobe:v2.17.0
+registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.15.0
+registry.k8s.io/provider-os/cinder-csi-plugin:v1.35.0

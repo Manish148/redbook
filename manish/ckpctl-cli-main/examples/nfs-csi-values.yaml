@@ -1,0 +1,11 @@
+# NFS CSI — point the default StorageClass at your NFS server + export.
+# Install:  ckpctl addon install nfs-csi --values examples/nfs-csi-values.yaml <inventory>
+# (merged AFTER the catalog's image defaults; only fill in server + share.)
+storageClass:
+  create: true
+  name: nfs-csi
+  parameters:
+    server: <nfs-server-ip>
+    share: /exported/path
+  reclaimPolicy: Retain
+  volumeBindingMode: Immediate

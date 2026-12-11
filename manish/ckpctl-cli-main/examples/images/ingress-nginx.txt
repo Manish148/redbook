@@ -1,0 +1,13 @@
+# ingress-nginx chart 4.13.3 — image list for airgap bundling.
+#
+# Rendered (not hand-written) on 2026-07-13 via:
+#   helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+#   helm template ingress-nginx ingress-nginx/ingress-nginx --version 4.13.3 \
+#     --set controller.admissionWebhooks.enabled=false \
+#     | grep -oE 'image: *"?[a-zA-Z0-9./_-]+:[a-zA-Z0-9._@-]+' | sed 's/image: *"*//' | sort -u
+#
+# The chart pins a multi-arch INDEX digest; the catalog values drop it
+# (digest: "") so nodes pull by tag — required for flattened offline mirrors.
+# Admission webhook is off in the catalog values, so kube-webhook-certgen is
+# intentionally NOT bundled.
+registry.k8s.io/ingress-nginx/controller:v1.13.3

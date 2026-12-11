@@ -1,0 +1,66 @@
+mode: daemonset
+
+image:
+  repository: otel/opentelemetry-collector-k8s
+
+presets:
+  kubernetesAttributes:
+    enabled: true
+
+  logsCollection:
+    enabled: true
+
+  kubeletMetrics:
+    enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 300m
+    memory: 256Mi
+
+config:
+  receivers:
+    kubeletstats:
+      auth_type: serviceAccount
+      collection_interval: 30s
+      endpoint: ${env:K8S_NODE_IP}:10250
+      insecure_skip_verify: true
+
+  processors:
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+
+    batch:
+      timeout: 5s
+      send_batch_size: 512
+
+  exporters:
+    otlp_grpc:
+      endpoint: otel-gateway-opentelemetry-collector.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+
+  service:
+    pipelines:
+      metrics:
+        receivers:
+          - kubeletstats
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - otlp_grpc
+
+      logs:
+        receivers:
+          - filelog
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - otlp_grpc

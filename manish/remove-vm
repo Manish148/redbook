@@ -1,0 +1,80 @@
+#!/bin/bash
+
+echo "========================================"
+echo "        KVM Virtual Machines"
+echo "========================================"
+
+sudo virsh list --all
+
+echo
+read -r -p "Enter VM name to remove: " VM_NAME
+
+if [ -z "$VM_NAME" ]; then
+    echo "VM name cannot be empty."
+    exit 1
+fi
+
+# Check if VM exists
+if ! sudo virsh dominfo "$VM_NAME" >/dev/null 2>&1; then
+    echo
+    echo "VM '$VM_NAME' does not exist."
+    exit 1
+fi
+
+echo
+echo "VM selected: $VM_NAME"
+
+# Check VM state
+VM_STATE=$(sudo virsh domstate "$VM_NAME")
+
+echo "Current state: $VM_STATE"
+
+# Destroy running VM
+if [ "$VM_STATE" = "running" ]; then
+    echo
+    echo "VM is running."
+    echo "Destroying VM..."
+
+    sudo virsh destroy "$VM_NAME"
+
+    if [ $? -ne 0 ]; then
+        echo "Failed to destroy VM '$VM_NAME'."
+        exit 1
+    fi
+
+    echo "VM destroyed successfully."
+else
+    echo "VM is already stopped."
+fi
+
+# Verify VM is stopped before undefining
+VM_STATE=$(sudo virsh domstate "$VM_NAME")
+
+if [ "$VM_STATE" != "shut off" ]; then
+    echo
+    echo "VM '$VM_NAME' is not shut off."
+    echo "Current state: $VM_STATE"
+    echo "VM will NOT be undefined."
+    exit 1
+fi
+
+echo
+echo "Removing VM definition..."
+
+sudo virsh undefine "$VM_NAME" --nvram
+
+if [ $? -ne 0 ]; then
+    echo
+    echo "Failed to remove VM definition."
+    exit 1
+fi
+
+echo
+echo "VM '$VM_NAME' has been successfully removed."
+
+echo
+echo "========================================"
+echo "        Remaining Virtual Machines"
+echo "========================================"
+
+sudo virsh list --all

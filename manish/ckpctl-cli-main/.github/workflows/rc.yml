@@ -1,0 +1,155 @@
+name: rc
+
+# Manually-triggered release-candidate pipeline: build + tag + publish a
+# prerelease from an operator-chosen branch and target version, e.g.
+# v1.4.0-rc.1. Re-running for the same version auto-increments the rc
+# number (rc.1 -> rc.2 -> ...) instead of colliding or requiring the
+# operator to track it by hand. Unlike nightly.yml, this never runs on a
+# schedule — cutting an RC is a deliberate action tied to a specific branch,
+# not something that should happen automatically.
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to build the RC from (e.g. main, release/1.4)'
+        required: true
+      version:
+        description: 'Target version, no "v" prefix and no rc suffix (e.g. 1.4.0)'
+        required: true
+
+permissions: {}   # deny by default; the job below scopes what it actually needs
+
+# Scoped per-version (not globally, like nightly.yml's single group) — two
+# DIFFERENT versions' RCs can build in parallel safely; the SAME version
+# is serialized so two runs can't compute the same "next rc number" and
+# collide pushing the same tag. (This only guards rc.yml against itself —
+# it does NOT protect against a real release for the same version landing
+# via a completely separate process while this is running; see the
+# re-check right before the tag is pushed, below.)
+concurrency:
+  group: rc-release-${{ github.event.inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  rc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # tag + push + create the RC release
+    # Both inputs are free-text (workflow_dispatch places no format
+    # constraint on a string input) and get used inside shell scripts
+    # below. Routing them through env: here, then referencing "$RC_VERSION"
+    # / "$RC_BRANCH" in every run: block, is deliberate — a raw
+    # ${{ github.event.inputs.version }} spliced directly into a run: block
+    # is GitHub Actions' well-documented script-injection vector (the
+    # substitution happens as raw text BEFORE bash ever parses it, so shell
+    # metacharacters in the input become live code with this job's
+    # contents: write token). env: values are picked up via ordinary,
+    # properly-quoted shell variable expansion instead, which is not
+    # susceptible to this. (ref: below, and the concurrency group above,
+    # are NOT run: blocks — they're plain YAML/action-input fields with no
+    # shell involved, so raw interpolation there is fine.)
+    env:
+      RC_VERSION: ${{ github.event.inputs.version }}
+      RC_BRANCH: ${{ github.event.inputs.branch }}
+    steps:
+      - name: Checkout requested branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          # Read from go.mod instead of hardcoding — a second, separate
+          # 1.26.5 string here could silently drift from what the module
+          # actually declares (same fix as nightly.yml).
+          go-version-file: go.mod
+
+      - name: Validate version input
+        run: |
+          if [[ "$RC_VERSION" == v* ]]; then
+            echo "::error::the version input should not include a leading 'v' (got '$RC_VERSION') — pass e.g. 1.4.0, not v1.4.0"
+            exit 1
+          fi
+          # MAJOR.MINOR.PATCH, no leading zeros in any component (0 alone is
+          # fine; 01/00 is not) — a fat-fingered "01.4.0" would otherwise
+          # silently become its own distinct, entirely separate version line
+          # from the intended "1.4.0" with no warning.
+          if ! [[ "$RC_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::version must be MAJOR.MINOR.PATCH with no leading zeros (got '$RC_VERSION')"
+            exit 1
+          fi
+
+      - name: Refuse if the target version already shipped
+        run: |
+          if git rev-parse "refs/tags/v$RC_VERSION" >/dev/null 2>&1; then
+            echo "::error::v$RC_VERSION already exists as a real release tag — an RC for an already-shipped version doesn't make sense. Pick the next version instead."
+            exit 1
+          fi
+
+      - name: Compute next rc number for this version
+        id: rc
+        run: |
+          # Only a PURELY numeric remainder counts — a stray tag like
+          # v1.4.0-rc.1-hotfix (never created by this pipeline itself, but
+          # nothing stops someone from pushing one by hand) would otherwise
+          # feed a non-numeric string into the arithmetic below and produce
+          # a silently wrong next-rc-number instead of a loud failure.
+          LAST=$(git tag -l "v$RC_VERSION-rc.*" | sed -E "s/^v$RC_VERSION-rc\.//" | grep -E '^[0-9]+$' | sort -n | tail -1)
+          NEXT=$(( ${LAST:-0} + 1 ))
+          TAG="v$RC_VERSION-rc.$NEXT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "building $TAG from branch $RC_BRANCH"
+
+      - name: Test
+        run: go vet ./... && go test ./...
+
+      - name: Build release binaries + airgap tarball
+        run: |
+          make release VERSION="${{ steps.rc.outputs.tag }}"
+          make tarball VERSION="${{ steps.rc.outputs.tag }}"
+
+      - name: Tag + publish RC prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Re-check "already shipped" here, immediately before tagging —
+          # the first check (above) runs before go vet/test/the full
+          # 4-platform cross-compile, which can take real minutes. If a
+          # real v$RC_VERSION release lands via a completely separate
+          # process during that window, the earlier check can't see it;
+          # this one, running right before the tag is actually created,
+          # can.
+          if git rev-parse "refs/tags/v$RC_VERSION" >/dev/null 2>&1; then
+            echo "::error::v$RC_VERSION was published as a real release while this RC build was running — aborting rather than publishing a now-nonsensical RC for an already-shipped version."
+            exit 1
+          fi
+          TAG="${{ steps.rc.outputs.tag }}"
+          # The tag is created and pushed HERE, against whatever this job
+          # actually checked out (frozen since the Checkout step, immune to
+          # anything landing on the branch afterward) — so by the time
+          # `gh release create` runs below, the tag already exists and
+          # pins its own commit unambiguously. --target is deliberately NOT
+          # passed here: passing the branch name (as an earlier draft did)
+          # would invite the exact race nightly.yml's --target main had
+          # (GitHub resolving the branch name server-side, against
+          # whatever it currently points to) — for an ALREADY-EXISTING
+          # tag that field is a no-op per GitHub's own API docs anyway, so
+          # omitting it removes a footgun instead of relying on that being
+          # true forever.
+          #
+          # Known accepted gap: if `gh release create` fails AFTER this
+          # push succeeds, the pushed tag is orphaned (exists with no
+          # release object). A re-run then skips past it to the next rc
+          # number rather than detecting/reusing it. Not auto-cleaned up
+          # here deliberately — RC tags are disposable test artifacts, or
+          # the operator running the retry.
+          git tag "$TAG"
+          git push origin "$TAG"
+          gh release create "$TAG" dist/release/* dist/*.tar.gz \
+            --title "ckpctl $TAG" \
+            --prerelease \
+            --notes "Release candidate built from \`$RC_BRANCH\` @ $(git rev-parse --short HEAD). Not a supported release — for testing only."

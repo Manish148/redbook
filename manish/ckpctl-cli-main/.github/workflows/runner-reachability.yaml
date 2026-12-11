@@ -1,0 +1,74 @@
+# Can a given runner actually reach a given environment?
+#
+# A deploy runner has to sit somewhere with a network route to the cluster —
+# GitHub-hosted runners cannot reach a private one. That is easy to assert and
+# tedious to discover: the usual symptom is a deploy job that hangs and then
+# fails on a timeout deep inside a tool, with nothing pointing at the network.
+#
+# This answers it in about ten seconds, before anyone wires up secrets or
+# environments. It changes nothing, anywhere.
+name: runner-reachability
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label to test FROM (e.g. self-hosted, ubuntu-latest)"
+        required: true
+        type: string
+      host:
+        description: "Host or address to reach (a cluster master, a registry)"
+        required: true
+        type: string
+      port:
+        description: "Port to test"
+        required: false
+        type: string
+        default: "22"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    steps:
+      # Inputs go through env:, never an expression inside run: — an expression
+      # is substituted as script text before the shell parses it.
+      - name: report this runner's outgoing address
+        id: egress
+        env:
+          TARGET_HOST: ${{ inputs.host }}
+        run: |
+          ip=$(curl -fsS --max-time 10 https://api.ipify.org || echo "unknown")
+          echo "ip=$ip" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Runner"
+            echo "- name: \`$(hostname)\`"
+            echo "- outgoing address: \`$ip\`"
+            echo ""
+            echo "If \`$TARGET_HOST\` is behind a firewall, that address is what to allow."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: can it reach the target
+        env:
+          TARGET_HOST: ${{ inputs.host }}
+          TARGET_PORT: ${{ inputs.port }}
+          RUNNER_IP: ${{ steps.egress.outputs.ip }}
+        run: |
+          # No nc/telnet assumption: bash's own /dev/tcp works everywhere and
+          # needs nothing installed on the runner.
+          if timeout 10 bash -c "exec 3<>/dev/tcp/${TARGET_HOST}/${TARGET_PORT}" 2>/dev/null; then
+            echo "REACHABLE: ${TARGET_HOST}:${TARGET_PORT}"
+            echo "✅ **Reachable** — \`${TARGET_HOST}:${TARGET_PORT}\` answered." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NOT REACHABLE: ${TARGET_HOST}:${TARGET_PORT}"
+            {
+              echo "❌ **Not reachable** — \`${TARGET_HOST}:${TARGET_PORT}\` did not answer."
+              echo ""
+              echo "Either allow \`${RUNNER_IP}\` through that environment's firewall, or use a"
+              echo "runner inside it. This job is the evidence, not a guess."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi

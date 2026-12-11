@@ -1,0 +1,10 @@
+apiVersion: tuning.ckp.local/v1alpha1
+kind: NodeTuning
+metadata:
+  name: worker-tuning-test
+
+spec:
+  profile: worker
+
+  nodeSelector:
+    node-role.kubernetes.io/worker: worker

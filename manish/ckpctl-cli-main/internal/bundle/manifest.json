@@ -1,0 +1,56 @@
+{
+  "_comment": "CKP artifact manifest, owned by the binary (RKE kdm-style). Maps k8s version -> signed BYOH bundle (per-OS image) + the exact control-plane aux image tags, and Calico version -> operator + operand images. Used by `ckpctl mirror` to seed a local registry and by deploy to resolve refs. The Ubuntu bundle ships .deb packages (kubeadm/kubelet/kubectl) + containerd.tar; the RedHat/Rocky bundle ships .rpm packages (cri-tools, kubernetes-cni, kubeadm, kubelet, kubectl) + containerd.tar. Per-OS image names track the CKP compatibility table. Unknown k8s versions fall back to the default per-OS image with tag v<version>; aux/calico must be pinned here to mirror offline. The RedHat bundle is only published for k8s >= 1.29.",
+  "default_image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s",
+  "default_image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s",
+  "versions": {
+    "1.34.3": { "image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s", "image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s", "tag": "v1.34.3", "etcd": "3.6.5-0", "coredns": "v1.12.1", "pause": "3.10.1" },
+    "1.35.6": { "image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s", "image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s", "tag": "v1.35.6-rc1", "etcd": "3.6.6-0", "coredns": "v1.13.1", "pause": "3.10.1" },
+    "1.35.1": { "image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s", "image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s", "tag": "v1.35.1", "etcd": "3.6.6-0", "coredns": "v1.13.1", "pause": "3.10.1" },
+    "1.33.7": { "image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s", "image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s", "tag": "v1.33.7" },
+    "1.32.11": { "image": "byoh-bundle-ubuntu_20.04.1_x86-64_k8s", "image_redhat": "byoh-bundle-red_hat_enterprise_linux_9_x86-64_k8s", "tag": "v1.32.11" }
+  },
+  "calico": {
+    "v3.30.6": {
+      "operator": "quay.io/tigera/operator:v1.38.11",
+      "images": [
+        "quay.io/calico/cni:v3.30.6",
+        "quay.io/calico/node:v3.30.6",
+        "quay.io/calico/kube-controllers:v3.30.6",
+        "quay.io/calico/typha:v3.30.6",
+        "quay.io/calico/pod2daemon-flexvol:v3.30.6",
+        "quay.io/calico/csi:v3.30.6",
+        "quay.io/calico/node-driver-registrar:v3.30.6",
+        "quay.io/calico/apiserver:v3.30.6",
+        "quay.io/calico/goldmane:v3.30.6",
+        "quay.io/calico/whisker:v3.30.6",
+        "quay.io/calico/whisker-backend:v3.30.6"
+      ]
+    },
+    "v3.30.5": {
+      "operator": "quay.io/tigera/operator:v1.38.9",
+      "images": [
+        "quay.io/calico/cni:v3.30.5",
+        "quay.io/calico/node:v3.30.5",
+        "quay.io/calico/kube-controllers:v3.30.5",
+        "quay.io/calico/typha:v3.30.5",
+        "quay.io/calico/pod2daemon-flexvol:v3.30.5",
+        "quay.io/calico/csi:v3.30.5",
+        "quay.io/calico/node-driver-registrar:v3.30.5",
+        "quay.io/calico/apiserver:v3.30.5"
+      ]
+    },
+    "v3.29.1": {
+      "operator": "quay.io/tigera/operator:v1.36.2",
+      "images": [
+        "quay.io/calico/cni:v3.29.1",
+        "quay.io/calico/node:v3.29.1",
+        "quay.io/calico/kube-controllers:v3.29.1",
+        "quay.io/calico/typha:v3.29.1",
+        "quay.io/calico/pod2daemon-flexvol:v3.29.1",
+        "quay.io/calico/csi:v3.29.1",
+        "quay.io/calico/node-driver-registrar:v3.29.1",
+        "quay.io/calico/apiserver:v3.29.1"
+      ]
+    }
+  }
+}

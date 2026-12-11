@@ -1,0 +1,29 @@
+clusterName: opensearch
+nodeGroup: master
+replicas: 1
+singleNode: true
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    cpu: 1
+    memory: 2Gi
+
+opensearchJavaOpts: "-Xms512m -Xmx512m"
+
+persistence:
+  enabled: false
+
+service:
+  type: ClusterIP
+  httpPort: 9200
+  transportPort: 9300
+
+config:
+  opensearch.yml: |
+    cluster.name: opensearch
+    network.host: 0.0.0.0
+    discovery.type: single-node
+    plugins.security.disabled: true

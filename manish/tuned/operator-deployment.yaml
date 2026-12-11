@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubernetes-tuning-operator
+  namespace: kubernetes-tuning
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kubernetes-tuning-operator
+  template:
+    metadata:
+      labels:
+        app: kubernetes-tuning-operator
+    spec:
+      serviceAccountName: kubernetes-tuning-operator
+
+      nodeSelector:
+        kubernetes.io/hostname: master-1
+
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+
+      containers:
+        - name: operator
+          image: docker.io/library/kubernetes-tuning-operator:v0.4
+          imagePullPolicy: IfNotPresent
+
+          env:
+            - name: WATCH_NAMESPACE
+              value: kubernetes-tuning

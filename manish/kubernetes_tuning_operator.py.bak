@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+
+import hashlib
+import json
+import os
+import time
+
+from kubernetes import client, config, watch
+
+
+NAMESPACE = os.environ.get(
+    "WATCH_NAMESPACE",
+    "kubernetes-tuning",
+)
+
+
+def node_matches_selector(node, selector):
+    labels = node.metadata.labels or {}
+
+    return all(
+        labels.get(key) == value
+        for key, value in selector.items()
+    )
+
+
+def generate_tuned_conf(profile, sysctl_settings):
+    lines = [
+        "[main]",
+        "summary=Kubernetes OS Tuning",
+        "include=throughput-performance",
+        "",
+        "[cpu]",
+        "governor=performance",
+        "",
+        "[vm]",
+        "swappiness=0",
+        "",
+        "[sysctl]",
+    ]
+
+    for key, value in sorted(sysctl_settings.items()):
+        lines.append(f"{key} = {value}")
+
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+def calculate_config_hash(profile, sysctl_settings):
+    config_data = {
+        "profile": profile,
+        "sysctl": sysctl_settings,
+    }
+
+    config_json = json.dumps(
+        config_data,
+        sort_keys=True,
+    )
+
+    return hashlib.sha256(
+        config_json.encode("utf-8")
+    ).hexdigest()[:16]
+
+
+def build_daemonset(
+    name,
+    profile,
+    node_selector,
+    sysctl_settings,
+):
+    daemonset_name = f"tuned-{name}"
+
+    config_hash = calculate_config_hash(
+        profile,
+        sysctl_settings,
+    )
+
+    tuned_conf = generate_tuned_conf(
+        profile,
+        sysctl_settings,
+    )
+
+    command_script = f"""#!/bin/bash
+set -e
+
+echo "[tuned-applier] Starting"
+echo "[tuned-applier] Profile: {profile}"
+echo "[tuned-applier] Config hash: {config_hash}"
+
+mkdir -p /host/etc/tuned/{profile}
+
+cat > /host/etc/tuned/{profile}/tuned.conf <<'PROFILE'
+{tuned_conf}
+PROFILE
+
+echo "[tuned-applier] TuneD profile created"
+
+echo "[tuned-applier] Enabling tuned service"
+chroot /host systemctl enable tuned || true
+
+echo "[tuned-applier] Starting tuned service"
+chroot /host systemctl start tuned || true
+
+echo "[tuned-applier] Applying profile"
+chroot /host tuned-adm profile {profile}
+
+echo "[tuned-applier] Active profile:"
+chroot /host tuned-adm active
+
+echo "[tuned-applier] Checking ip_forward:"
+chroot /host sysctl net.ipv4.ip_forward || true
+
+echo "[tuned-applier] Configuration applied"
+
+sleep infinity
+"""
+
+    container = client.V1Container(
+        name="tuned-applier",
+        image="ubuntu:24.04",
+        image_pull_policy="IfNotPresent",
+        command=[
+            "/bin/bash",
+            "-c",
+            command_script,
+        ],
+        security_context=client.V1SecurityContext(
+            privileged=True,
+        ),
+        volume_mounts=[
+            client.V1VolumeMount(
+                name="host-root",
+                mount_path="/host",
+            ),
+        ],
+    )
+
+    pod_metadata = client.V1ObjectMeta(
+        labels={
+            "app": "kubernetes-tuning",
+            "nodetuning": name,
+        },
+        annotations={
+            "tuning.ckp.local/config-hash": config_hash,
+        },
+    )
+
+    pod_spec = client.V1PodSpec(
+        host_network=True,
+        host_pid=True,
+        containers=[
+            container,
+        ],
+        volumes=[
+            client.V1Volume(
+                name="host-root",
+                host_path=client.V1HostPathVolumeSource(
+                    path="/",
+                ),
+            ),
+        ],
+    )
+
+    template = client.V1PodTemplateSpec(
+        metadata=pod_metadata,
+        spec=pod_spec,
+    )
+
+    template.spec.node_selector = node_selector
+
+    daemonset = client.V1DaemonSet(
+        metadata=client.V1ObjectMeta(
+            name=daemonset_name,
+            labels={
+                "app": "kubernetes-tuning",
+                "nodetuning": name,
+            },
+        ),
+        spec=client.V1DaemonSetSpec(
+            selector=client.V1LabelSelector(
+                match_labels={
+                    "app": "kubernetes-tuning",
+                    "nodetuning": name,
+                },
+            ),
+            template=template,
+        ),
+    )
+
+    return daemonset
+
+
+def process_nodetuning(
+    obj,
+    core_api,
+    apps_api,
+):
+    name = obj["metadata"]["name"]
+
+    spec = obj.get("spec", {})
+
+    profile = spec.get(
+        "profile",
+        "not-defined",
+    )
+
+    node_selector = spec.get(
+        "nodeSelector",
+        {},
+    )
+
+    sysctl_settings = spec.get(
+        "sysctl",
+        {},
+    )
+
+    print(
+        f"[k8s-tuning-operator] "
+        f"Processing {name} "
+        f"profile={profile} "
+        f"nodeSelector={node_selector}",
+        flush=True,
+    )
+
+    print(
+        f"[k8s-tuning-operator] "
+        f"sysctl={sysctl_settings}",
+        flush=True,
+    )
+
+    nodes = core_api.list_node().items
+
+    matching_nodes = [
+        node.metadata.name
+        for node in nodes
+        if node_matches_selector(
+            node,
+            node_selector,
+        )
+    ]
+
+    print(
+        f"[k8s-tuning-operator] "
+        f"Matching nodes: {matching_nodes}",
+        flush=True,
+    )
+
+    # ---------------------------------------------------------
+    # ConfigMap
+    # ---------------------------------------------------------
+
+    configmap_name = f"nodetuning-{name}"
+
+    configmap_data = {
+        "profile": profile,
+        "nodeSelector": json.dumps(
+            node_selector,
+            sort_keys=True,
+        ),
+        "sysctl": json.dumps(
+            sysctl_settings,
+            sort_keys=True,
+        ),
+    }
+
+    configmap = client.V1ConfigMap(
+        metadata=client.V1ObjectMeta(
+            name=configmap_name,
+            namespace=NAMESPACE,
+            labels={
+                "app": "kubernetes-tuning",
+                "nodetuning": name,
+            },
+        ),
+        data=configmap_data,
+    )
+
+    try:
+        core_api.create_namespaced_config_map(
+            namespace=NAMESPACE,
+            body=configmap,
+        )
+
+        print(
+            f"[k8s-tuning-operator] "
+            f"Created ConfigMap {configmap_name}",
+            flush=True,
+        )
+
+    except client.exceptions.ApiException as e:
+        if e.status == 409:
+            existing = (
+                core_api.read_namespaced_config_map(
+                    name=configmap_name,
+                    namespace=NAMESPACE,
+                )
+            )
+
+            configmap.metadata.resource_version = (
+                existing.metadata.resource_version
+            )
+
+            core_api.replace_namespaced_config_map(
+                name=configmap_name,
+                namespace=NAMESPACE,
+                body=configmap,
+            )
+
+            print(
+                f"[k8s-tuning-operator] "
+                f"Updated ConfigMap {configmap_name}",
+                flush=True,
+            )
+
+        else:
+            raise
+
+    # ---------------------------------------------------------
+    # DaemonSet
+    # ---------------------------------------------------------
+
+    daemonset = build_daemonset(
+        name=name,
+        profile=profile,
+        node_selector=node_selector,
+        sysctl_settings=sysctl_settings,
+    )
+
+    daemonset_name = f"tuned-{name}"
+
+    try:
+        apps_api.create_namespaced_daemon_set(
+            namespace=NAMESPACE,
+            body=daemonset,
+        )
+
+        print(
+            f"[k8s-tuning-operator] "
+            f"Created DaemonSet {daemonset_name}",
+            flush=True,
+        )
+
+    except client.exceptions.ApiException as e:
+        if e.status == 409:
+            existing = (
+                apps_api.read_namespaced_daemon_set(
+                    name=daemonset_name,
+                    namespace=NAMESPACE,
+                )
+            )
+
+            daemonset.metadata.resource_version = (
+                existing.metadata.resource_version
+            )
+
+            apps_api.replace_namespaced_daemon_set(
+                name=daemonset_name,
+                namespace=NAMESPACE,
+                body=daemonset,
+            )
+
+            print(
+                f"[k8s-tuning-operator] "
+                f"Updated DaemonSet {daemonset_name}",
+                flush=True,
+            )
+
+        else:
+            raise
+
+
+def main():
+    config.load_incluster_config()
+
+    custom_api = client.CustomObjectsApi()
+    core_api = client.CoreV1Api()
+    apps_api = client.AppsV1Api()
+
+    print(
+        "[k8s-tuning-operator] Starting...",
+        flush=True,
+    )
+
+    # ---------------------------------------------------------
+    # Process existing NodeTuning resources
+    # ---------------------------------------------------------
+
+    try:
+        print(
+            "[k8s-tuning-operator] "
+            "Processing existing NodeTuning resources...",
+            flush=True,
+        )
+
+        existing_resources = (
+            custom_api.list_cluster_custom_object(
+                group="tuning.ckp.local",
+                version="v1alpha1",
+                plural="nodetunings",
+            )
+        )
+
+        for obj in existing_resources.get(
+            "items",
+            [],
+        ):
+            process_nodetuning(
+                obj,
+                core_api,
+                apps_api,
+            )
+
+    except Exception as e:
+        print(
+            f"[k8s-tuning-operator] "
+            f"Initial processing error: {e}",
+            flush=True,
+        )
+
+    # ---------------------------------------------------------
+    # Watch NodeTuning resources
+    # ---------------------------------------------------------
+
+    while True:
+        try:
+            watcher = watch.Watch()
+
+            print(
+                "[k8s-tuning-operator] "
+                "Watching NodeTuning resources...",
+                flush=True,
+            )
+
+            for event in watcher.stream(
+                custom_api.list_cluster_custom_object,
+                group="tuning.ckp.local",
+                version="v1alpha1",
+                plural="nodetunings",
+                timeout_seconds=300,
+            ):
+                event_type = event["type"]
+                obj = event["object"]
+
+                name = obj["metadata"]["name"]
+
+                print(
+                    f"[k8s-tuning-operator] "
+                    f"event={event_type} "
+                    f"name={name}",
+                    flush=True,
+                )
+
+                if event_type in (
+                    "ADDED",
+                    "MODIFIED",
+                ):
+                    process_nodetuning(
+                        obj,
+                        core_api,
+                        apps_api,
+                    )
+
+                elif event_type == "DELETED":
+                    daemonset_name = f"tuned-{name}"
+                    configmap_name = f"nodetuning-{name}"
+
+                    try:
+                        apps_api.delete_namespaced_daemon_set(
+                            name=daemonset_name,
+                            namespace=NAMESPACE,
+                        )
+
+                        print(
+                            f"[k8s-tuning-operator] "
+                            f"Deleted DaemonSet "
+                            f"{daemonset_name}",
+                            flush=True,
+                        )
+
+                    except client.exceptions.ApiException as e:
+                        if e.status != 404:
+                            raise
+
+                    try:
+                        core_api.delete_namespaced_config_map(
+                            name=configmap_name,
+                            namespace=NAMESPACE,
+                        )
+
+                        print(
+                            f"[k8s-tuning-operator] "
+                            f"Deleted ConfigMap "
+                            f"{configmap_name}",
+                            flush=True,
+                        )
+
+                    except client.exceptions.ApiException as e:
+                        if e.status != 404:
+                            raise
+
+        except Exception as e:
+            print(
+                f"[k8s-tuning-operator] "
+                f"Watch error: {e}",
+                flush=True,
+            )
+
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

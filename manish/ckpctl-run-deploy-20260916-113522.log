@@ -1,0 +1,58 @@
+  [ssh] installed bootstrap key on 192.168.122.211
+  [ssh] installed bootstrap key on 192.168.122.90
+  [ssh] installed bootstrap key on 192.168.122.214
+  [ssh] installed bootstrap key on 192.168.122.138
+  [ssh] installed bootstrap key on 192.168.122.34
+  [ssh] installed bootstrap key on 192.168.122.2
+=== DEPLOY ===
+--- phase validate           [run]
+=== VALIDATE ===
+  [OK  ] vip-free       VIP 192.168.122.100:6443 is free (kube-vip will serve it)
+  [OK  ] pod-cidr       pod CIDR 10.244.0.0/16 will be set in kubeadm config (CNI must match)
+  [OK  ] join-cidr      kube-ovn join CIDR 100.64.0.0/16 does not overlap pod/service CIDRs or node addresses
+  [SKIP] airgap         registry/image/pkg-mirror checks skipped (--byoh pulls the signed bundle directly via imgpkg)
+  [OK  ] swap           master-1 swap off
+  [FAIL] time-sync      master-1 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] swap           master-2 swap off
+  [FAIL] time-sync      master-2 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] swap           master-3 swap off
+  [FAIL] time-sync      master-3 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] swap           worker-1 swap off
+  [FAIL] time-sync      worker-1 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] swap           worker-2 swap off
+  [FAIL] time-sync      worker-2 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] swap           worker-3 swap off
+  [FAIL] time-sync      worker-3 time service is running but the clock is NOT synchronised (no NTP source reachable)
+         ↳ fix: open egress to your NTP server(s) (UDP/123) and wait for sync; etcd/TLS require accurate time
+  [OK  ] dns-hostname   master-1 hostname resolves to fe80::5054:ff:feea:a449
+  [OK  ] dns-hostname   master-2 hostname resolves to fe80::5054:ff:fef7:ab9a
+  [OK  ] dns-hostname   master-3 hostname resolves to fe80::5054:ff:fe61:b1e0
+  [OK  ] dns-hostname   worker-1 hostname resolves to fe80::5054:ff:fe71:2a48
+  [OK  ] dns-hostname   worker-2 hostname resolves to fe80::5054:ff:fe36:35c3
+  [OK  ] dns-hostname   worker-3 hostname resolves to fe80::5054:ff:fe44:fa33
+  [OK  ] ports          master-2->master-1:6443 open
+  [OK  ] ports          master-2->master-1:2379 open
+  [OK  ] ports          master-2->master-1:2380 open
+  [OK  ] ports          master-2->master-1:10250 open
+  [OK  ] ports          master-2->master-1:10257 open
+  [OK  ] ports          master-2->master-1:10259 open
+  [OK  ] ports          master-3->master-1:6443 open
+  [OK  ] ports          master-3->master-1:2379 open
+  [OK  ] ports          master-3->master-1:2380 open
+  [OK  ] ports          master-3->master-1:10250 open
+  [OK  ] ports          master-3->master-1:10257 open
+  [OK  ] ports          master-3->master-1:10259 open
+  [OK  ] ports          worker-1->master-1:6443 open
+  [OK  ] ports          worker-1->master-1:10250 open
+  [OK  ] ports          worker-2->master-1:6443 open
+  [OK  ] ports          worker-2->master-1:10250 open
+  [OK  ] ports          worker-3->master-1:6443 open
+  [OK  ] ports          worker-3->master-1:10250 open
+--- 33 ok, 0 warn, 6 fail ---
+
+FAILURE: phase validate failed: validation failed: 6 error(s) — resolve the items above and re-run

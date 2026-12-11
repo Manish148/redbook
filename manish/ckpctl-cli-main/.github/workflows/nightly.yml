@@ -1,0 +1,207 @@
+name: nightly
+
+# Rolling nightly build off main — a separate, clearly-marked prerelease
+# channel from the real v* releases (release.yml, tag-triggered). Skips the
+# build entirely if main hasn't moved since the last nightly, and gates on
+# the test suite so a broken main never gets published as a nightly.
+#
+# 18:30 UTC = 00:00 IST.
+on:
+  schedule:
+    - cron: '30 18 * * *'
+  workflow_dispatch: {}
+
+permissions: {}   # deny by default; the job below scopes what it actually needs
+
+# Prevent a manual workflow_dispatch from overlapping the scheduled run (or
+# two manual runs from overlapping each other) — both would race on deleting
+# and recreating the same "nightly" tag/release. Queue instead of cancelling
+# a run already mid-publish, so a cancel can never leave the tag deleted with
+# nothing recreated in its place.
+concurrency:
+  group: nightly-release
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # create/delete the rolling + dated releases and their tags
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Explicit — actions/checkout with no ref checks out the commit
+          # associated with the triggering EVENT, which for `schedule` is
+          # the repo's default branch, not necessarily a branch literally
+          # named "main". This workflow's whole point is "build off main";
+          # pin it directly instead of depending on default-branch
+          # resolution to happen to agree.
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          # Read from go.mod instead of hardcoding — a second, separate
+          # 1.26.5 string here could silently drift from what the module
+          # actually declares.
+          go-version-file: go.mod
+
+      - name: Skip if main hasn't moved since the last nightly
+        id: check
+        run: |
+          # A manual workflow_dispatch run always builds, regardless of
+          # whether main has moved — someone clicking "Run workflow" wants a
+          # build NOW (e.g. testing this pipeline itself, or forcing a
+          # rebuild after a transient failure), and a silent no-op with no
+          # signal beyond "the steps show as skipped" defeats that entirely.
+          # The skip logic below exists to stop the SCHEDULED trigger from
+          # publishing a no-op nightly every day nothing changed.
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "triggered by ${{ github.event_name }}, not schedule — building regardless of whether main has moved"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Compare against the "nightly" tag's actual resolved commit, not
+          # `gh release view --json targetCommitish`: GitHub's own API docs
+          # say that field is "unused if the Git tag already exists" and, in
+          # practice, reflects whatever was passed at creation time — often
+          # the literal branch name string "main", not a resolved SHA. That
+          # would never equal a real commit SHA, so the skip check would
+          # never actually skip. A git tag ref has no such ambiguity: it's
+          # just a pointer to a commit.
+          git fetch origin refs/tags/nightly:refs/tags/nightly 2>/dev/null || true
+          LAST=$(git rev-parse refs/tags/nightly 2>/dev/null || echo "")
+          CUR=$(git rev-parse HEAD)
+          if [ "$LAST" = "$CUR" ]; then
+            echo "main unchanged since the last nightly ($CUR) — skipping"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        if: steps.check.outputs.skip == 'false'
+        run: go vet ./... && go test ./...
+
+      - name: Build release binaries + airgap tarball
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          VER="nightly-$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          make release VERSION="$VER"
+          make tarball VERSION="$VER"
+
+      - name: Find previous dated nightly for changelog
+        if: steps.check.outputs.skip == 'false'
+        id: prevtag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Most recent EXISTING nightly-YYYYMMDD release becomes the diff base
+          # for --generate-notes below. Not just "yesterday": a skipped night
+          # (main unchanged) or a same-day re-run both mean the tag exactly one
+          # day back isn't a safe assumption, so scan for whatever the newest
+          # other one actually is. Excludes today's own tag (a same-day re-run
+          # would otherwise diff a release against itself -> empty changelog).
+          #
+          # The network call is deliberately its OWN assignment, separate from
+          # the filtering pipeline below: `bash -eo pipefail` means a bare
+          # `|| true` on one combined pipeline would swallow a real `gh`
+          # failure (auth/API error) exactly as readily as the harmless
+          # "grep found zero matches" case — RELEASES=$(...) failing here
+          # still propagates through -e and fails the step, as it should.
+          RELEASES=$(gh release list --limit 200 --json tagName -q '.[].tagName')
+          # Everything below is pure local text filtering (no network call),
+          # so the only thing `|| true` can be masking is grep's benign "no
+          # matches" exit 1 — first run ever, or a same-day re-run where
+          # today's own tag was the only match and got filtered out.
+          TODAY_TAG="nightly-$(date -u +%Y%m%d)"
+          PREV=$(printf '%s\n' "$RELEASES" | grep -E '^nightly-[0-9]{8}$' \
+            | grep -v "^${TODAY_TAG}$" | sort -r | head -1 || true)
+          echo "tag=$PREV" >> "$GITHUB_OUTPUT"
+          echo "changelog diff base: '${PREV:-<none found>}'"
+
+      - name: Publish rolling "nightly" prerelease
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREV_TAG: ${{ steps.prevtag.outputs.tag }}
+        run: |
+          # Only attempt the delete if the release actually exists — `||
+          # true` on the delete itself would swallow EVERY failure, not just
+          # "doesn't exist yet" (the only case that's actually fine): a
+          # transient API error on a night the release genuinely exists
+          # would be hidden here and instead surface several lines down as a
+          # confusing "already exists" from `gh release create`, obscuring
+          # the real cause.
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release delete nightly --yes --cleanup-tag
+          fi
+          # --generate-notes --notes-start-tag diffs against the previous dated
+          # nightly (found above) to produce the same "What's Changed" PR list +
+          # "Full Changelog" compare link GitHub generates for tagged releases.
+          # Skipped (falls back to the plain --notes line alone) when no prior
+          # dated nightly exists yet to diff against.
+          NOTES_ARGS=(--notes "Automated build from main @ $(git rev-parse --short HEAD) ($VER). Not a supported release — use a tagged v* release for anything real.")
+          if [ -n "$PREV_TAG" ]; then
+            NOTES_ARGS+=(--generate-notes --notes-start-tag "$PREV_TAG")
+          fi
+          # --target the exact SHA actually checked out and built, not the
+          # branch name "main": `gh release create --target main` resolves
+          # "main" server-side, against GitHub's CURRENT tip of that branch
+          # at the moment of this call — if a new commit landed on main
+          # while this job was building (a build + test + 4-platform
+          # cross-compile takes real minutes), the tag would point at that
+          # NEWER commit while the actual release assets were built from the
+          # OLDER one this job checked out. `git rev-parse HEAD` reads the
+          # runner's own local git state, frozen since checkout, so it's
+          # immune to that race regardless of what main has done since.
+          gh release create nightly dist/release/* dist/*.tar.gz \
+            --title "ckpctl nightly ($(date -u +%Y-%m-%d))" \
+            --prerelease --target "$(git rev-parse HEAD)" \
+            "${NOTES_ARGS[@]}"
+
+      # `nightly` above is a rolling pointer (always overwritten) — good for "give
+      # me latest" but useless for bisecting, since last night's build is gone the
+      # moment this one lands. This publishes the same assets again under a dated,
+      # never-overwritten tag so a run from N nights ago stays fetchable until the
+      # prune step below ages it out.
+      - name: Publish dated nightly release (history)
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREV_TAG: ${{ steps.prevtag.outputs.tag }}
+        run: |
+          DATED_TAG="nightly-$(date -u +%Y%m%d)"
+          if gh release view "$DATED_TAG" >/dev/null 2>&1; then
+            gh release delete "$DATED_TAG" --yes --cleanup-tag
+          fi
+          # Same changelog treatment as the rolling release above, diffed
+          # against the same previous dated nightly.
+          NOTES_ARGS=(--notes "Dated, non-rolling snapshot of the nightly build (kept ~7 days for bisecting). Build from main @ $(git rev-parse --short HEAD) ($VER).")
+          if [ -n "$PREV_TAG" ]; then
+            NOTES_ARGS+=(--generate-notes --notes-start-tag "$PREV_TAG")
+          fi
+          gh release create "$DATED_TAG" dist/release/* dist/*.tar.gz \
+            --title "ckpctl nightly ($(date -u +%Y-%m-%d)) [dated]" \
+            --prerelease --target "$(git rev-parse HEAD)" \
+            "${NOTES_ARGS[@]}"
+
+      # Runs every night regardless of the skip check above — retention needs to
+      # keep advancing even on a night main didn't move, or the window silently
+      # grows past 7 days on quiet weeks.
+      - name: Prune dated nightly releases older than 7 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CUTOFF=$(date -u -d '7 days ago' +%Y%m%d)
+          for tag in $(gh release list --limit 200 --json tagName -q '.[].tagName' | grep -E '^nightly-[0-9]{8}$'); do
+            d="${tag#nightly-}"
+            if [ "$d" -lt "$CUTOFF" ]; then
+              echo "pruning $tag (older than $CUTOFF)"
+              gh release delete "$tag" --yes --cleanup-tag
+            fi
+          done

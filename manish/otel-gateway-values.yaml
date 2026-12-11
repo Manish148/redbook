@@ -1,0 +1,125 @@
+mode: deployment
+replicaCount: 2
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+ports:
+  otlp:
+    enabled: true
+    containerPort: 4317
+    servicePort: 4317
+    protocol: TCP
+
+  otlp-http:
+    enabled: true
+    containerPort: 4318
+    servicePort: 4318
+    protocol: TCP
+
+  prometheus:
+    enabled: true
+    containerPort: 8889
+    servicePort: 8889
+    protocol: TCP
+
+config:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+  processors:
+    memory_limiter:
+      check_interval: 5s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+
+    batch:
+      timeout: 5s
+      send_batch_size: 512
+
+  connectors:
+    spanmetrics:
+      histogram:
+        explicit:
+          buckets:
+            - 2ms
+            - 5ms
+            - 10ms
+            - 25ms
+            - 50ms
+            - 100ms
+            - 250ms
+            - 500ms
+            - 1s
+            - 2.5s
+            - 5s
+            - 10s
+      dimensions:
+        - name: http.method
+        - name: http.route
+      exemplars:
+        enabled: true
+
+  exporters:
+    otlp_grpc/jaeger:
+      endpoint: jaeger.observability.svc.cluster.local:4317
+      tls:
+        insecure: true
+
+    opensearch:
+      http:
+        endpoint: http://opensearch-cluster-master.observability.svc.cluster.local:9200
+
+    prometheus:
+      endpoint: 0.0.0.0:8889
+
+    debug:
+      verbosity: basic
+
+  service:
+    pipelines:
+
+      traces:
+        receivers:
+          - otlp
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - otlp_grpc/jaeger
+          - spanmetrics
+          - debug
+
+      metrics:
+        receivers:
+          - otlp
+          - spanmetrics
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - prometheus
+          - debug
+
+      logs:
+        receivers:
+          - otlp
+        processors:
+          - memory_limiter
+          - batch
+        exporters:
+          - opensearch
+          - debug

@@ -1,0 +1,30 @@
+# Rook v1.20.1 + Ceph Squid v19.2.4 — image list for airgap bundling.
+#
+# Rendered (not hand-written) on 2026-07-07 via:
+#   helm repo add rook-release https://charts.rook.io/release
+#   helm template rook-ceph rook-release/rook-ceph --version v1.20.1 \
+#     | grep -oE '"?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[a-zA-Z0-9_.-]+)+:[a-zA-Z0-9._-]+"?' | tr -d '"' | sort -u
+#   helm template rook-ceph-cluster rook-release/rook-ceph-cluster --version v1.20.1 \
+#     -f <values overriding cephImage.tag=v19.2.4, see examples/rook-values.yaml> \
+#     | grep -oE '"?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[a-zA-Z0-9_.-]+)+:[a-zA-Z0-9._-]+"?' | tr -d '"' | sort -u
+#
+# nvmeof and ceph-csi-operator/k8s-sidecar are optional operator features not
+# used by ckpctl's default values, but harmless to include.
+#
+# Feed to: ckpctl bundle create --images examples/images/rook-ceph.txt \
+#   --charts rook-ceph-1.20.1.tgz,rook-ceph-cluster-1.20.1.tgz
+docker.io/rook/ceph:v1.20.1
+quay.io/ceph/ceph:v19.2.4
+quay.io/ceph/nvmeof:1.5
+quay.io/cephcsi/ceph-csi-operator:v1.0.1
+quay.io/cephcsi/cephcsi:v3.17.0
+quay.io/csiaddons/k8s-sidecar:v0.14.0
+registry.k8s.io/sig-storage/csi-attacher:v4.12.0
+registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.17.0
+registry.k8s.io/sig-storage/csi-provisioner:v6.2.0
+registry.k8s.io/sig-storage/csi-resizer:v2.1.0
+registry.k8s.io/sig-storage/csi-snapshotter:v8.5.0
+# NOT chart-rendered: rook-ceph PreApplies the external-snapshotter v8.5.0
+# manifests, whose Deployment pins this controller image (the v6 bundle carried
+# it via a hand-edit on the bake box — now tracked here).
+registry.k8s.io/sig-storage/snapshot-controller:v8.4.0

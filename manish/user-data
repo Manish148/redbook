@@ -1,0 +1,46 @@
+#cloud-config
+
+#hostname: master3
+hostname: worker3
+manage_etc_hosts: true
+
+users:
+  - name: demo
+    groups: [adm, sudo]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: "a"
+
+# Enable root account and set root password
+chpasswd:
+  expire: false
+  list:
+    - root:a
+
+ssh_pwauth: true
+
+packages:
+  - vim
+  - net-tools
+  - tuned
+
+disk_setup:
+  /dev/vda:
+    table_type: gpt
+    layout: true
+    overwrite: true
+
+fs_setup:
+  - label: root
+    filesystem: ext4
+    device: /dev/vda1
+    partition: auto
+
+mounts:
+  - ["/dev/vda1", "/", "ext4", "defaults", "0", "1"]
+
+swap:
+  filename: /swapfile
+  size: 1G
+  maxsize: 1G

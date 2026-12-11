@@ -1,0 +1,27 @@
+# metallb — starter values for `ckpctl addon install metallb --values examples/metallb-values.yaml`
+# Chart values only configure the CONTROLLER; the address pool is a Kubernetes object you apply
+# once MetalLB is up (see below). Works online and offline unchanged.
+
+speaker:
+  frr:
+    enabled: false          # plain L2 (ARP) mode — right for bare-metal/OpenStack; enable for BGP
+# no Prometheus operator on a bare CKP cluster — keep the monitor objects off or install fails
+prometheus:
+  serviceMonitor:
+    enabled: false
+  prometheusRule:
+    enabled: false
+
+# --- after install, give MetalLB its IP range (edit the address!) ---------------------------
+# kubectl -n metallb-system rollout status deploy/metallb-controller --timeout=180s
+# kubectl apply -f - <<'EOF'
+# apiVersion: metallb.io/v1beta1
+# kind: IPAddressPool
+# metadata: {name: ckp-pool, namespace: metallb-system}
+# spec: {addresses: ["<free-ip-on-the-node-network>/32"]}
+# ---
+# apiVersion: metallb.io/v1beta1
+# kind: L2Advertisement
+# metadata: {name: ckp-l2, namespace: metallb-system}
+# spec: {ipAddressPools: [ckp-pool]}
+# EOF

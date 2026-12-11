@@ -1,0 +1,941 @@
+  [ssh] installed bootstrap key on 192.168.100.43
+  [ssh] installed bootstrap key on 192.168.100.44
+  [ssh] installed bootstrap key on 192.168.100.20
+  [ssh] installed bootstrap key on 192.168.100.45
+  [ssh] installed bootstrap key on 192.168.100.32
+  [ssh] installed bootstrap key on 192.168.100.29
+=== DEPLOY ===
+--- phase validate           [run]
+=== VALIDATE ===
+  [OK  ] vip-free       VIP 192.168.100.100:6443 is free (kube-vip will serve it)
+  [OK  ] pod-cidr       pod CIDR 10.244.0.0/16 will be set in kubeadm config (CNI must match)
+  [OK  ] join-cidr      kube-ovn join CIDR 100.64.0.0/16 does not overlap pod/service CIDRs or node addresses
+  [SKIP] airgap         registry/image/pkg-mirror checks skipped (--byoh pulls the signed bundle directly via imgpkg)
+  [OK  ] swap           master-1 swap off
+  [WARN] modules        master-1 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        master-1 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     master-1 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            master-1 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           master-1 boots legacy
+  [OK  ] time-sync      master-1 clock NTP-synchronised
+  [OK  ] swap           master-2 swap off
+  [WARN] modules        master-2 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        master-2 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     master-2 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            master-2 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           master-2 boots legacy
+  [OK  ] time-sync      master-2 clock NTP-synchronised
+  [OK  ] swap           master-3 swap off
+  [WARN] modules        master-3 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        master-3 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     master-3 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            master-3 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           master-3 boots legacy
+  [OK  ] time-sync      master-3 clock NTP-synchronised
+  [OK  ] swap           worker-1 swap off
+  [WARN] modules        worker-1 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        worker-1 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     worker-1 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            worker-1 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           worker-1 boots legacy
+  [OK  ] time-sync      worker-1 clock NTP-synchronised
+  [OK  ] swap           worker-2 swap off
+  [WARN] modules        worker-2 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        worker-2 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     worker-2 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            worker-2 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           worker-2 boots legacy
+  [OK  ] time-sync      worker-2 clock NTP-synchronised
+  [OK  ] swap           worker-3 swap off
+  [WARN] modules        worker-3 missing kernel modules (overlay/br_netfilter not loaded)
+         ↳ fix: baseline loads them; ensure they are available in the kernel
+  [WARN] modules        worker-3 missing kube-ovn kernel modules (openvswitch/geneve not loaded)
+         ↳ fix: the kube-ovn CNI phase loads these; ensure they are available in the kernel (modprobe openvswitch geneve)
+  [WARN] containerd     worker-3 has no containerd yet
+         ↳ fix: baseline installs/configures it from the mirror
+  [OK  ] nic            worker-3 NIC enp1s0 up (no link speed reported — virtual or bonded)
+  [OK  ] boot           worker-3 boots legacy
+  [OK  ] time-sync      worker-3 clock NTP-synchronised
+  [OK  ] dns-hostname   master-1 hostname resolves to 127.0.1.1
+  [OK  ] dns-hostname   master-2 hostname resolves to 127.0.1.1
+  [OK  ] dns-hostname   master-3 hostname resolves to 127.0.1.1
+  [OK  ] dns-hostname   worker-1 hostname resolves to 127.0.1.1
+  [OK  ] dns-hostname   worker-2 hostname resolves to 127.0.1.1
+  [OK  ] dns-hostname   worker-3 hostname resolves to 127.0.1.1
+  [OK  ] ports          master-2->master-1:6443 open
+  [OK  ] ports          master-2->master-1:2379 open
+  [OK  ] ports          master-2->master-1:2380 open
+  [OK  ] ports          master-2->master-1:10250 open
+  [OK  ] ports          master-2->master-1:10257 open
+  [OK  ] ports          master-2->master-1:10259 open
+  [OK  ] ports          master-3->master-1:6443 open
+  [OK  ] ports          master-3->master-1:2379 open
+  [OK  ] ports          master-3->master-1:2380 open
+  [OK  ] ports          master-3->master-1:10250 open
+  [OK  ] ports          master-3->master-1:10257 open
+  [OK  ] ports          master-3->master-1:10259 open
+  [OK  ] ports          worker-1->master-1:6443 open
+  [OK  ] ports          worker-1->master-1:10250 open
+  [OK  ] ports          worker-2->master-1:6443 open
+  [OK  ] ports          worker-2->master-1:10250 open
+  [OK  ] ports          worker-3->master-1:6443 open
+  [OK  ] ports          worker-3->master-1:10250 open
+--- 51 ok, 18 warn, 0 fail ---
+    phase validate           done (45.382s)
+--- phase stores             [run]
+    not self-hosted; skipping (registry is online/external)
+    phase stores             done (0s)
+--- phase baseline           [run]
+    bundle: docker.io/coredgeio/byoh-bundle-ubuntu_20.04.1_x86-64_k8s:v1.35.6-rc1 [pinned]
+    bundle already extracted at /tmp/ckpctl-bundle-ubuntu-1.35.6 (cached); skipping pull
+    [master-1] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [master-1] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      master-1: verified kubeadm (Maintainer=Coredge.io)
+      master-1: verified kubelet (Maintainer=Coredge.io)
+      master-1: verified kubectl (Maintainer=Coredge.io)
+      master-1: Reading package lists...
+      master-1: Building dependency tree...
+      master-1: Reading state information...
+      master-1: The following NEW packages will be installed:
+      master-1:   kubeadm kubectl kubelet
+      master-1: 0 upgraded, 3 newly installed, 0 to remove and 5 not upgraded.
+      master-1: Need to get 0 B/36.9 MB of archives.
+      master-1: After this operation, 48.7 MB of additional disk space will be used.
+      master-1: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      master-1: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      master-1: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      master-1: Selecting previously unselected package kubectl.
+      master-1: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 107068 files and directories currently installed.)
+      master-1: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      master-1: Unpacking kubectl (1.35.6-ckp) ...
+      master-1: Selecting previously unselected package kubeadm.
+      master-1: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      master-1: Unpacking kubeadm (1.35.6-ckp) ...
+      master-1: Selecting previously unselected package kubelet.
+      master-1: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      master-1: Unpacking kubelet (1.35.6-ckp) ...
+      master-1: Setting up kubeadm (1.35.6-ckp) ...
+      master-1: Setting up kubectl (1.35.6-ckp) ...
+      master-1: Setting up kubelet (1.35.6-ckp) ...
+      master-1: Reading package lists...
+      master-1: Building dependency tree...
+      master-1: Reading state information...
+      master-1: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      master-1: openssl set to manually installed.
+      master-1: The following NEW packages will be installed:
+      master-1:   conntrack socat
+      master-1: 0 upgraded, 2 newly installed, 0 to remove and 5 not upgraded.
+      master-1: Need to get 412 kB of archives.
+      master-1: After this operation, 1772 kB of additional disk space will be used.
+      master-1: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      master-1: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      master-1: Fetched 412 kB in 2s (266 kB/s)
+      master-1: Selecting previously unselected package conntrack.
+      master-1: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 107080 files and directories currently installed.)
+      master-1: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      master-1: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      master-1: Selecting previously unselected package socat.
+      master-1: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      master-1: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      master-1: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      master-1: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      master-1: Processing triggers for man-db (2.12.0-4build2) ...
+      master-1: (no local apt repo configured; skipping OS package install)
+      master-1: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    [master-2] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [master-2] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      master-2: verified kubeadm (Maintainer=Coredge.io)
+      master-2: verified kubelet (Maintainer=Coredge.io)
+      master-2: verified kubectl (Maintainer=Coredge.io)
+      master-2: Reading package lists...
+      master-2: Building dependency tree...
+      master-2: Reading state information...
+      master-2: The following NEW packages will be installed:
+      master-2:   kubeadm kubectl kubelet
+      master-2: 0 upgraded, 3 newly installed, 0 to remove and 96 not upgraded.
+      master-2: Need to get 0 B/36.9 MB of archives.
+      master-2: After this operation, 48.7 MB of additional disk space will be used.
+      master-2: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      master-2: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      master-2: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      master-2: Selecting previously unselected package kubectl.
+      master-2: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75451 files and directories currently installed.)
+      master-2: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      master-2: Unpacking kubectl (1.35.6-ckp) ...
+      master-2: Selecting previously unselected package kubeadm.
+      master-2: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      master-2: Unpacking kubeadm (1.35.6-ckp) ...
+      master-2: Selecting previously unselected package kubelet.
+      master-2: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      master-2: Unpacking kubelet (1.35.6-ckp) ...
+      master-2: Setting up kubeadm (1.35.6-ckp) ...
+      master-2: Setting up kubectl (1.35.6-ckp) ...
+      master-2: Setting up kubelet (1.35.6-ckp) ...
+      master-2: Reading package lists...
+      master-2: Building dependency tree...
+      master-2: Reading state information...
+      master-2: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      master-2: openssl set to manually installed.
+      master-2: The following NEW packages will be installed:
+      master-2:   conntrack socat
+      master-2: 0 upgraded, 2 newly installed, 0 to remove and 96 not upgraded.
+      master-2: Need to get 412 kB of archives.
+      master-2: After this operation, 1772 kB of additional disk space will be used.
+      master-2: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      master-2: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      master-2: Fetched 412 kB in 2s (265 kB/s)
+      master-2: Selecting previously unselected package conntrack.
+      master-2: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75463 files and directories currently installed.)
+      master-2: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      master-2: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      master-2: Selecting previously unselected package socat.
+      master-2: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      master-2: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      master-2: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      master-2: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      master-2: Processing triggers for man-db (2.12.0-4build2) ...
+      master-2: (no local apt repo configured; skipping OS package install)
+      master-2: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    [master-3] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [master-3] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      master-3: verified kubeadm (Maintainer=Coredge.io)
+      master-3: verified kubelet (Maintainer=Coredge.io)
+      master-3: verified kubectl (Maintainer=Coredge.io)
+      master-3: Reading package lists...
+      master-3: Building dependency tree...
+      master-3: Reading state information...
+      master-3: The following NEW packages will be installed:
+      master-3:   kubeadm kubectl kubelet
+      master-3: 0 upgraded, 3 newly installed, 0 to remove and 96 not upgraded.
+      master-3: Need to get 0 B/36.9 MB of archives.
+      master-3: After this operation, 48.7 MB of additional disk space will be used.
+      master-3: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      master-3: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      master-3: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      master-3: Selecting previously unselected package kubectl.
+      master-3: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75451 files and directories currently installed.)
+      master-3: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      master-3: Unpacking kubectl (1.35.6-ckp) ...
+      master-3: Selecting previously unselected package kubeadm.
+      master-3: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      master-3: Unpacking kubeadm (1.35.6-ckp) ...
+      master-3: Selecting previously unselected package kubelet.
+      master-3: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      master-3: Unpacking kubelet (1.35.6-ckp) ...
+      master-3: Setting up kubeadm (1.35.6-ckp) ...
+      master-3: Setting up kubectl (1.35.6-ckp) ...
+      master-3: Setting up kubelet (1.35.6-ckp) ...
+      master-3: Reading package lists...
+      master-3: Building dependency tree...
+      master-3: Reading state information...
+      master-3: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      master-3: openssl set to manually installed.
+      master-3: The following NEW packages will be installed:
+      master-3:   conntrack socat
+      master-3: 0 upgraded, 2 newly installed, 0 to remove and 96 not upgraded.
+      master-3: Need to get 412 kB of archives.
+      master-3: After this operation, 1772 kB of additional disk space will be used.
+      master-3: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      master-3: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      master-3: Fetched 412 kB in 2s (262 kB/s)
+      master-3: Selecting previously unselected package conntrack.
+      master-3: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75463 files and directories currently installed.)
+      master-3: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      master-3: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      master-3: Selecting previously unselected package socat.
+      master-3: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      master-3: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      master-3: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      master-3: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      master-3: Processing triggers for man-db (2.12.0-4build2) ...
+      master-3: (no local apt repo configured; skipping OS package install)
+      master-3: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    [worker-1] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [worker-1] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      worker-1: verified kubeadm (Maintainer=Coredge.io)
+      worker-1: verified kubelet (Maintainer=Coredge.io)
+      worker-1: verified kubectl (Maintainer=Coredge.io)
+      worker-1: Reading package lists...
+      worker-1: Building dependency tree...
+      worker-1: Reading state information...
+      worker-1: The following NEW packages will be installed:
+      worker-1:   kubeadm kubectl kubelet
+      worker-1: 0 upgraded, 3 newly installed, 0 to remove and 96 not upgraded.
+      worker-1: Need to get 0 B/36.9 MB of archives.
+      worker-1: After this operation, 48.7 MB of additional disk space will be used.
+      worker-1: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      worker-1: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      worker-1: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      worker-1: Selecting previously unselected package kubectl.
+      worker-1: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75451 files and directories currently installed.)
+      worker-1: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      worker-1: Unpacking kubectl (1.35.6-ckp) ...
+      worker-1: Selecting previously unselected package kubeadm.
+      worker-1: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      worker-1: Unpacking kubeadm (1.35.6-ckp) ...
+      worker-1: Selecting previously unselected package kubelet.
+      worker-1: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      worker-1: Unpacking kubelet (1.35.6-ckp) ...
+      worker-1: Setting up kubeadm (1.35.6-ckp) ...
+      worker-1: Setting up kubectl (1.35.6-ckp) ...
+      worker-1: Setting up kubelet (1.35.6-ckp) ...
+      worker-1: Reading package lists...
+      worker-1: Building dependency tree...
+      worker-1: Reading state information...
+      worker-1: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      worker-1: openssl set to manually installed.
+      worker-1: The following NEW packages will be installed:
+      worker-1:   conntrack socat
+      worker-1: 0 upgraded, 2 newly installed, 0 to remove and 96 not upgraded.
+      worker-1: Need to get 412 kB of archives.
+      worker-1: After this operation, 1772 kB of additional disk space will be used.
+      worker-1: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      worker-1: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      worker-1: Fetched 412 kB in 2s (270 kB/s)
+      worker-1: Selecting previously unselected package conntrack.
+      worker-1: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75463 files and directories currently installed.)
+      worker-1: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      worker-1: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      worker-1: Selecting previously unselected package socat.
+      worker-1: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      worker-1: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      worker-1: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      worker-1: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      worker-1: Processing triggers for man-db (2.12.0-4build2) ...
+      worker-1: (no local apt repo configured; skipping OS package install)
+      worker-1: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    [worker-2] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [worker-2] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      worker-2: verified kubeadm (Maintainer=Coredge.io)
+      worker-2: verified kubelet (Maintainer=Coredge.io)
+      worker-2: verified kubectl (Maintainer=Coredge.io)
+      worker-2: Reading package lists...
+      worker-2: Building dependency tree...
+      worker-2: Reading state information...
+      worker-2: The following NEW packages will be installed:
+      worker-2:   kubeadm kubectl kubelet
+      worker-2: 0 upgraded, 3 newly installed, 0 to remove and 96 not upgraded.
+      worker-2: Need to get 0 B/36.9 MB of archives.
+      worker-2: After this operation, 48.7 MB of additional disk space will be used.
+      worker-2: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      worker-2: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      worker-2: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      worker-2: Selecting previously unselected package kubectl.
+      worker-2: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75451 files and directories currently installed.)
+      worker-2: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      worker-2: Unpacking kubectl (1.35.6-ckp) ...
+      worker-2: Selecting previously unselected package kubeadm.
+      worker-2: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      worker-2: Unpacking kubeadm (1.35.6-ckp) ...
+      worker-2: Selecting previously unselected package kubelet.
+      worker-2: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      worker-2: Unpacking kubelet (1.35.6-ckp) ...
+      worker-2: Setting up kubeadm (1.35.6-ckp) ...
+      worker-2: Setting up kubectl (1.35.6-ckp) ...
+      worker-2: Setting up kubelet (1.35.6-ckp) ...
+      worker-2: Reading package lists...
+      worker-2: Building dependency tree...
+      worker-2: Reading state information...
+      worker-2: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      worker-2: openssl set to manually installed.
+      worker-2: The following NEW packages will be installed:
+      worker-2:   conntrack socat
+      worker-2: 0 upgraded, 2 newly installed, 0 to remove and 96 not upgraded.
+      worker-2: Need to get 412 kB of archives.
+      worker-2: After this operation, 1772 kB of additional disk space will be used.
+      worker-2: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      worker-2: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      worker-2: Fetched 412 kB in 3s (138 kB/s)
+      worker-2: Selecting previously unselected package conntrack.
+      worker-2: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75463 files and directories currently installed.)
+      worker-2: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      worker-2: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      worker-2: Selecting previously unselected package socat.
+      worker-2: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      worker-2: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      worker-2: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      worker-2: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      worker-2: Processing triggers for man-db (2.12.0-4build2) ...
+      worker-2: (no local apt repo configured; skipping OS package install)
+      worker-2: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    [worker-3] upload coredge GPG key + bundle artifacts (kubeadm.deb, kubelet.deb, kubectl.deb, containerd.tar)
+    [worker-3] baseline [byoh] (GPG verify + containerd.tar + bundle debs)
+      worker-3: verified kubeadm (Maintainer=Coredge.io)
+      worker-3: verified kubelet (Maintainer=Coredge.io)
+      worker-3: verified kubectl (Maintainer=Coredge.io)
+      worker-3: Reading package lists...
+      worker-3: Building dependency tree...
+      worker-3: Reading state information...
+      worker-3: The following NEW packages will be installed:
+      worker-3:   kubeadm kubectl kubelet
+      worker-3: 0 upgraded, 3 newly installed, 0 to remove and 96 not upgraded.
+      worker-3: Need to get 0 B/36.9 MB of archives.
+      worker-3: After this operation, 48.7 MB of additional disk space will be used.
+      worker-3: Get:1 /tmp/1.35.6/kubectl.deb kubectl amd64 1.35.6-ckp [11.5 MB]
+      worker-3: Get:2 /tmp/1.35.6/kubeadm.deb kubeadm amd64 1.35.6-ckp [12.4 MB]
+      worker-3: Get:3 /tmp/1.35.6/kubelet.deb kubelet amd64 1.35.6-ckp [12.9 MB]
+      worker-3: Selecting previously unselected package kubectl.
+      worker-3: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75451 files and directories currently installed.)
+      worker-3: Preparing to unpack /tmp/1.35.6/kubectl.deb ...
+      worker-3: Unpacking kubectl (1.35.6-ckp) ...
+      worker-3: Selecting previously unselected package kubeadm.
+      worker-3: Preparing to unpack /tmp/1.35.6/kubeadm.deb ...
+      worker-3: Unpacking kubeadm (1.35.6-ckp) ...
+      worker-3: Selecting previously unselected package kubelet.
+      worker-3: Preparing to unpack /tmp/1.35.6/kubelet.deb ...
+      worker-3: Unpacking kubelet (1.35.6-ckp) ...
+      worker-3: Setting up kubeadm (1.35.6-ckp) ...
+      worker-3: Setting up kubectl (1.35.6-ckp) ...
+      worker-3: Setting up kubelet (1.35.6-ckp) ...
+      worker-3: Reading package lists...
+      worker-3: Building dependency tree...
+      worker-3: Reading state information...
+      worker-3: openssl is already the newest version (3.0.13-0ubuntu3.15).
+      worker-3: openssl set to manually installed.
+      worker-3: The following NEW packages will be installed:
+      worker-3:   conntrack socat
+      worker-3: 0 upgraded, 2 newly installed, 0 to remove and 96 not upgraded.
+      worker-3: Need to get 412 kB of archives.
+      worker-3: After this operation, 1772 kB of additional disk space will be used.
+      worker-3: Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 conntrack amd64 1:1.4.8-1ubuntu1 [37.9 kB]
+      worker-3: Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 socat amd64 1.8.0.0-4ubuntu0.1 [374 kB]
+      worker-3: Fetched 412 kB in 5s (83.9 kB/s)
+      worker-3: Selecting previously unselected package conntrack.
+      worker-3: (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 75463 files and directories currently installed.)
+      worker-3: Preparing to unpack .../conntrack_1%3a1.4.8-1ubuntu1_amd64.deb ...
+      worker-3: Unpacking conntrack (1:1.4.8-1ubuntu1) ...
+      worker-3: Selecting previously unselected package socat.
+      worker-3: Preparing to unpack .../socat_1.8.0.0-4ubuntu0.1_amd64.deb ...
+      worker-3: Unpacking socat (1.8.0.0-4ubuntu0.1) ...
+      worker-3: Setting up conntrack (1:1.4.8-1ubuntu1) ...
+      worker-3: Setting up socat (1.8.0.0-4ubuntu0.1) ...
+      worker-3: Processing triggers for man-db (2.12.0-4build2) ...
+      worker-3: (no local apt repo configured; skipping OS package install)
+      worker-3: baseline (byoh) complete: kubeadm v1.35.6-ckp, containerd v2.2.5
+    phase baseline           done (1m53.348s)
+--- phase control-plane-init [run]
+    [master-1] install kube-vip static pod (vip=192.168.100.100, v1.1.1, arp)
+      master-1: kube-vip interface: enp1s0
+      master-1: pulling docker.io/coredgeio/kube-vip:v1.1.1
+      master-1: wrote /etc/kubernetes/manifests/kube-vip.yaml (image -> docker.io/coredgeio/kube-vip:v1.1.1, kubeconfig=super-admin.conf)
+    [master-1] audit policy + log dir
+      master-1: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-2] audit policy + log dir
+      master-2: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-3] audit policy + log dir
+      master-3: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-1] write kubeadm config -> /etc/kubernetes/ckpctl-kubeadm.yaml
+    [master-1] kubeadm init
+      master-1: [init] Using Kubernetes version: v1.35.6-rc1
+      master-1: [preflight] Running pre-flight checks
+      master-1: [preflight] Pulling images required for setting up a Kubernetes cluster
+      master-1: [preflight] This might take a minute or two, depending on the speed of your internet connection
+      master-1: [preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+      master-1: [certs] Using certificateDir folder "/etc/kubernetes/pki"
+      master-1: [certs] Generating "ca" certificate and key
+      master-1: [certs] Generating "apiserver" certificate and key
+      master-1: [certs] apiserver serving cert is signed for DNS names [kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local master-1] and IPs [10.96.0.1 192.168.100.43 192.168.100.100]
+      master-1: [certs] Generating "apiserver-kubelet-client" certificate and key
+      master-1: [certs] Generating "front-proxy-ca" certificate and key
+      master-1: [certs] Generating "front-proxy-client" certificate and key
+      master-1: [certs] Generating "etcd/ca" certificate and key
+      master-1: [certs] Generating "etcd/server" certificate and key
+      master-1: [certs] etcd/server serving cert is signed for DNS names [localhost master-1] and IPs [192.168.100.43 127.0.0.1 ::1]
+      master-1: [certs] Generating "etcd/peer" certificate and key
+      master-1: [certs] etcd/peer serving cert is signed for DNS names [localhost master-1] and IPs [192.168.100.43 127.0.0.1 ::1]
+      master-1: [certs] Generating "etcd/healthcheck-client" certificate and key
+      master-1: [certs] Generating "apiserver-etcd-client" certificate and key
+      master-1: [certs] Generating "sa" key and public key
+      master-1: [kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+      master-1: [kubeconfig] Writing "admin.conf" kubeconfig file
+      master-1: [kubeconfig] Writing "super-admin.conf" kubeconfig file
+      master-1: [kubeconfig] Writing "kubelet.conf" kubeconfig file
+      master-1: [kubeconfig] Writing "controller-manager.conf" kubeconfig file
+      master-1: [kubeconfig] Writing "scheduler.conf" kubeconfig file
+      master-1: [etcd] Creating static Pod manifest for local etcd in "/etc/kubernetes/manifests"
+      master-1: [control-plane] Using manifest folder "/etc/kubernetes/manifests"
+      master-1: [control-plane] Creating static Pod manifest for "kube-apiserver"
+      master-1: [control-plane] Creating static Pod manifest for "kube-controller-manager"
+      master-1: [control-plane] Creating static Pod manifest for "kube-scheduler"
+      master-1: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      master-1: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      master-1: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      master-1: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      master-1: [kubelet-start] Starting the kubelet
+      master-1: [wait-control-plane] Waiting for the kubelet to boot up the control plane as static Pods from directory "/etc/kubernetes/manifests"
+      master-1: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      master-1: [kubelet-check] The kubelet is healthy after 511.697µs
+      master-1: [control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+      master-1: [control-plane-check] Checking kube-apiserver at https://192.168.100.43:6443/livez
+      master-1: [control-plane-check] Checking kube-controller-manager at https://0.0.0.0:10257/healthz
+      master-1: [control-plane-check] Checking kube-scheduler at https://0.0.0.0:10259/livez
+      master-1: [control-plane-check] kube-scheduler is healthy after 4.510684ms
+      master-1: [control-plane-check] kube-controller-manager is healthy after 5.74977ms
+      master-1: [control-plane-check] kube-apiserver is healthy after 1.501596896s
+      master-1: [upload-config] Storing the configuration used in ConfigMap "kubeadm-config" in the "kube-system" Namespace
+      master-1: [kubelet] Creating a ConfigMap "kubelet-config" in namespace kube-system with the configuration for the kubelets in the cluster
+      master-1: [upload-certs] Storing the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+      master-1: [upload-certs] Using certificate key:
+      master-1: 437c405b4d5ac1cee8ed67b2e11fbb4ee29e2834e409a88b81d58c1675d6443c
+      master-1: [mark-control-plane] Marking the node master-1 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+      master-1: [mark-control-plane] Marking the node master-1 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+      master-1: [bootstrap-token] Using token: wx5jdb.66y22759y9wjm6n9
+      master-1: [bootstrap-token] Configuring bootstrap tokens, cluster-info ConfigMap, RBAC Roles
+      master-1: [bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to get nodes
+      master-1: [bootstrap-token] Configured RBAC rules to allow Node Bootstrap tokens to post CSRs in order for nodes to get long term certificate credentials
+      master-1: [bootstrap-token] Configured RBAC rules to allow the csrapprover controller automatically approve CSRs from a Node Bootstrap Token
+      master-1: [bootstrap-token] Configured RBAC rules to allow certificate rotation for all node client certificates in the cluster
+      master-1: [bootstrap-token] Configured RBAC rules to allow the API server kubelet client certificate to access the kubelet API
+      master-1: [bootstrap-token] Creating the "cluster-info" ConfigMap in the "kube-public" namespace
+      master-1: [kubelet-finalize] Updating "/etc/kubernetes/kubelet.conf" to point to a rotatable kubelet client certificate and key
+      master-1: [addons] Applied essential addon: CoreDNS
+      master-1: [addons] Applied essential addon: kube-proxy
+      master-1: 
+      master-1: Your Kubernetes control-plane has initialized successfully!
+      master-1: 
+      master-1: To start using your cluster, you need to run the following as a regular user:
+      master-1: 
+      master-1:   mkdir -p $HOME/.kube
+      master-1:   sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+      master-1:   sudo chown $(id -u):$(id -g) $HOME/.kube/config
+      master-1: 
+      master-1: Alternatively, if you are the root user, you can run:
+      master-1: 
+      master-1:   export KUBECONFIG=/etc/kubernetes/admin.conf
+      master-1: 
+      master-1: You should now deploy a pod network to the cluster.
+      master-1: Run "kubectl apply -f [podnetwork].yaml" with one of the options listed at:
+      master-1:   https://kubernetes.io/docs/concepts/cluster-administration/addons/
+      master-1: 
+      master-1: You can now join any number of control-plane nodes running the following command on each as root:
+      master-1: 
+      master-1:   kubeadm join 192.168.100.100:6443 --token wx5jdb.66y22759y9wjm6n9 \
+      master-1: 	--discovery-token-ca-cert-hash sha256:bc364e6608db39726f0fa77de64e41ab0e15b8eddd994ed5557489ee952e019a \
+      master-1: 	--control-plane --certificate-key 437c405b4d5ac1cee8ed67b2e11fbb4ee29e2834e409a88b81d58c1675d6443c
+      master-1: 
+      master-1: Please note that the certificate-key gives access to cluster sensitive data, keep it secret!
+      master-1: As a safeguard, uploaded-certs will be deleted in two hours; If necessary, you can use
+      master-1: "kubeadm init phase upload-certs --upload-certs" to reload certs afterward.
+      master-1: 
+      master-1: Then you can join any number of worker nodes by running the following on each as root:
+      master-1: 
+      master-1: kubeadm join 192.168.100.100:6443 --token wx5jdb.66y22759y9wjm6n9 \
+      master-1: 	--discovery-token-ca-cert-hash sha256:bc364e6608db39726f0fa77de64e41ab0e15b8eddd994ed5557489ee952e019a
+    [master-1] configure kubectl for ssh user
+      master-1: kubeconfig installed at /home/demo/.kube/config for demo
+    [master-1] swap kube-vip kubeconfig to admin-localhost.conf
+      master-1: swapped kube-vip kubeconfig: super-admin.conf -> admin-localhost.conf
+    [master-1] wait for kube-vip + VIP 192.168.100.100
+      master-1: waiting for kube-vip static pod to be Ready...
+      master-1: pod/kube-vip-master-1 condition met
+      master-1: waiting for VIP '192.168.100.100' to attach to a local interface...
+      master-1: VIP 192.168.100.100 is present locally
+    phase control-plane-init done (1m53.308s)
+--- phase control-plane-join [run]
+    [master-1] install kube-vip static pod (vip=192.168.100.100, v1.1.1, arp)
+      master-1: kube-vip manifest already present with component label, correct image and kubeconfig admin-localhost.conf; skipping generation
+    [master-1] swap kube-vip kubeconfig to admin-localhost.conf
+      master-1: kube-vip kubeconfig already on admin-localhost.conf (or manifest absent)
+    [master-1] wait for API reachability
+      master-1: API reachable
+    [master-1] audit policy + log dir
+      master-1: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-2] audit policy + log dir
+      master-2: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-3] audit policy + log dir
+      master-3: audit policy installed at /etc/kubernetes/audit-policy.yaml, log dir /var/log/apiserver (700)
+    [master-2] install kube-vip static pod (vip=192.168.100.100, v1.1.1, arp)
+      master-2: kube-vip interface: enp1s0
+      master-2: pulling docker.io/coredgeio/kube-vip:v1.1.1
+      master-2: wrote /etc/kubernetes/manifests/kube-vip.yaml (image -> docker.io/coredgeio/kube-vip:v1.1.1, kubeconfig=admin.conf)
+    [master-2] set kubelet node-ip=192.168.100.44
+      master-2: node-ip set on /etc/default/kubelet: --node-ip=192.168.100.44
+    [master-2] kubeadm join (control-plane)
+      master-2: [preflight] Running pre-flight checks
+      master-2: [preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+      master-2: [preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+      master-2: [preflight] Running pre-flight checks before initializing the new control plane instance
+      master-2: [preflight] Pulling images required for setting up a Kubernetes cluster
+      master-2: [preflight] This might take a minute or two, depending on the speed of your internet connection
+      master-2: [preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+      master-2: [download-certs] Downloading the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+      master-2: [download-certs] Saving the certificates to the folder: "/etc/kubernetes/pki"
+      master-2: [certs] Using certificateDir folder "/etc/kubernetes/pki"
+      master-2: [certs] Generating "apiserver" certificate and key
+      master-2: [certs] apiserver serving cert is signed for DNS names [kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local master-2] and IPs [10.96.0.1 192.168.100.44 192.168.100.100]
+      master-2: [certs] Generating "apiserver-kubelet-client" certificate and key
+      master-2: [certs] Generating "etcd/server" certificate and key
+      master-2: [certs] etcd/server serving cert is signed for DNS names [localhost master-2] and IPs [192.168.100.44 127.0.0.1 ::1]
+      master-2: [certs] Generating "etcd/peer" certificate and key
+      master-2: [certs] etcd/peer serving cert is signed for DNS names [localhost master-2] and IPs [192.168.100.44 127.0.0.1 ::1]
+      master-2: [certs] Generating "etcd/healthcheck-client" certificate and key
+      master-2: [certs] Generating "apiserver-etcd-client" certificate and key
+      master-2: [certs] Generating "front-proxy-client" certificate and key
+      master-2: [certs] Valid certificates and keys now exist in "/etc/kubernetes/pki"
+      master-2: [certs] Using the existing "sa" key
+      master-2: [kubeconfig] Generating kubeconfig files
+      master-2: [kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+      master-2: [kubeconfig] Writing "admin.conf" kubeconfig file
+      master-2: [kubeconfig] Writing "controller-manager.conf" kubeconfig file
+      master-2: [kubeconfig] Writing "scheduler.conf" kubeconfig file
+      master-2: [control-plane] Using manifest folder "/etc/kubernetes/manifests"
+      master-2: [control-plane] Creating static Pod manifest for "kube-apiserver"
+      master-2: [control-plane] Creating static Pod manifest for "kube-controller-manager"
+      master-2: [control-plane] Creating static Pod manifest for "kube-scheduler"
+      master-2: [check-etcd] Checking that the etcd cluster is healthy
+      master-2: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      master-2: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      master-2: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      master-2: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      master-2: [kubelet-start] Starting the kubelet
+      master-2: [etcd] Announced new etcd member joining to the existing etcd cluster
+      master-2: [etcd] Creating static Pod manifest for "etcd"
+      master-2: [etcd] Waiting for the new etcd member to join the cluster. This can take up to 40s
+      master-2: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      master-2: [kubelet-check] The kubelet is healthy after 2.93733ms
+      master-2: [kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+      master-2: [mark-control-plane] Marking the node master-2 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+      master-2: [mark-control-plane] Marking the node master-2 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+      master-2: [control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+      master-2: [control-plane-check] Checking kube-apiserver at https://192.168.100.44:6443/livez
+      master-2: [control-plane-check] Checking kube-controller-manager at https://0.0.0.0:10257/healthz
+      master-2: [control-plane-check] Checking kube-scheduler at https://0.0.0.0:10259/livez
+      master-2: [control-plane-check] kube-controller-manager is healthy after 9.776664ms
+      master-2: [control-plane-check] kube-scheduler is healthy after 12.055731ms
+      master-2: [control-plane-check] kube-apiserver is healthy after 14.040764ms
+      master-2: 
+      master-2: This node has joined the cluster and a new control plane instance was created:
+      master-2: 
+      master-2: * Certificate signing request was sent to apiserver and approval was received.
+      master-2: * The Kubelet was informed of the new secure connection details.
+      master-2: * Control plane label and taint were applied to the new node.
+      master-2: * The Kubernetes control plane instances scaled up.
+      master-2: * A new etcd member was added to the local/stacked etcd cluster.
+      master-2: 
+      master-2: To start administering your cluster from this node, you need to run the following as a regular user:
+      master-2: 
+      master-2: 	mkdir -p $HOME/.kube
+      master-2: 	sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+      master-2: 	sudo chown $(id -u):$(id -g) $HOME/.kube/config
+      master-2: 
+      master-2: Run 'kubectl get nodes' to see this node join the cluster.
+    [master-2] swap kube-vip kubeconfig to admin-localhost.conf
+      master-2: swapped kube-vip kubeconfig: admin.conf -> admin-localhost.conf
+    [master-2] configure kubectl for ssh user
+      master-2: kubeconfig installed at /home/demo/.kube/config for demo
+    [master-3] install kube-vip static pod (vip=192.168.100.100, v1.1.1, arp)
+      master-3: kube-vip interface: enp1s0
+      master-3: pulling docker.io/coredgeio/kube-vip:v1.1.1
+      master-3: wrote /etc/kubernetes/manifests/kube-vip.yaml (image -> docker.io/coredgeio/kube-vip:v1.1.1, kubeconfig=admin.conf)
+    [master-3] set kubelet node-ip=192.168.100.20
+      master-3: node-ip set on /etc/default/kubelet: --node-ip=192.168.100.20
+    [master-3] kubeadm join (control-plane)
+      master-3: [preflight] Running pre-flight checks
+      master-3: [preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+      master-3: [preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+      master-3: [preflight] Running pre-flight checks before initializing the new control plane instance
+      master-3: [preflight] Pulling images required for setting up a Kubernetes cluster
+      master-3: [preflight] This might take a minute or two, depending on the speed of your internet connection
+      master-3: [preflight] You can also perform this action beforehand using 'kubeadm config images pull'
+      master-3: [download-certs] Downloading the certificates in Secret "kubeadm-certs" in the "kube-system" Namespace
+      master-3: [download-certs] Saving the certificates to the folder: "/etc/kubernetes/pki"
+      master-3: [certs] Using certificateDir folder "/etc/kubernetes/pki"
+      master-3: [certs] Generating "etcd/healthcheck-client" certificate and key
+      master-3: [certs] Generating "etcd/peer" certificate and key
+      master-3: [certs] etcd/peer serving cert is signed for DNS names [localhost master-3] and IPs [192.168.100.20 127.0.0.1 ::1]
+      master-3: [certs] Generating "apiserver-etcd-client" certificate and key
+      master-3: [certs] Generating "etcd/server" certificate and key
+      master-3: [certs] etcd/server serving cert is signed for DNS names [localhost master-3] and IPs [192.168.100.20 127.0.0.1 ::1]
+      master-3: [certs] Generating "apiserver" certificate and key
+      master-3: [certs] apiserver serving cert is signed for DNS names [kubernetes kubernetes.default kubernetes.default.svc kubernetes.default.svc.cluster.local master-3] and IPs [10.96.0.1 192.168.100.20 192.168.100.100]
+      master-3: [certs] Generating "apiserver-kubelet-client" certificate and key
+      master-3: [certs] Generating "front-proxy-client" certificate and key
+      master-3: [certs] Valid certificates and keys now exist in "/etc/kubernetes/pki"
+      master-3: [certs] Using the existing "sa" key
+      master-3: [kubeconfig] Generating kubeconfig files
+      master-3: [kubeconfig] Using kubeconfig folder "/etc/kubernetes"
+      master-3: [kubeconfig] Writing "admin.conf" kubeconfig file
+      master-3: [kubeconfig] Writing "controller-manager.conf" kubeconfig file
+      master-3: [kubeconfig] Writing "scheduler.conf" kubeconfig file
+      master-3: [control-plane] Using manifest folder "/etc/kubernetes/manifests"
+      master-3: [control-plane] Creating static Pod manifest for "kube-apiserver"
+      master-3: [control-plane] Creating static Pod manifest for "kube-controller-manager"
+      master-3: [control-plane] Creating static Pod manifest for "kube-scheduler"
+      master-3: [check-etcd] Checking that the etcd cluster is healthy
+      master-3: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      master-3: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      master-3: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      master-3: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      master-3: [kubelet-start] Starting the kubelet
+      master-3: [etcd] Announced new etcd member joining to the existing etcd cluster
+      master-3: [etcd] Creating static Pod manifest for "etcd"
+      master-3: [etcd] Waiting for the new etcd member to join the cluster. This can take up to 40s
+      master-3: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      master-3: [kubelet-check] The kubelet is healthy after 580.321µs
+      master-3: [kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+      master-3: [mark-control-plane] Marking the node master-3 as control-plane by adding the labels: [node-role.kubernetes.io/control-plane node.kubernetes.io/exclude-from-external-load-balancers]
+      master-3: [mark-control-plane] Marking the node master-3 as control-plane by adding the taints [node-role.kubernetes.io/control-plane:NoSchedule]
+      master-3: [control-plane-check] Waiting for healthy control plane components. This can take up to 4m0s
+      master-3: [control-plane-check] Checking kube-apiserver at https://192.168.100.20:6443/livez
+      master-3: [control-plane-check] Checking kube-controller-manager at https://0.0.0.0:10257/healthz
+      master-3: [control-plane-check] Checking kube-scheduler at https://0.0.0.0:10259/livez
+      master-3: [control-plane-check] kube-controller-manager is healthy after 7.22341ms
+      master-3: [control-plane-check] kube-scheduler is healthy after 12.014221ms
+      master-3: [control-plane-check] kube-apiserver is healthy after 15.707476ms
+      master-3: 
+      master-3: This node has joined the cluster and a new control plane instance was created:
+      master-3: 
+      master-3: * Certificate signing request was sent to apiserver and approval was received.
+      master-3: * The Kubelet was informed of the new secure connection details.
+      master-3: * Control plane label and taint were applied to the new node.
+      master-3: * The Kubernetes control plane instances scaled up.
+      master-3: * A new etcd member was added to the local/stacked etcd cluster.
+      master-3: 
+      master-3: To start administering your cluster from this node, you need to run the following as a regular user:
+      master-3: 
+      master-3: 	mkdir -p $HOME/.kube
+      master-3: 	sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+      master-3: 	sudo chown $(id -u):$(id -g) $HOME/.kube/config
+      master-3: 
+      master-3: Run 'kubectl get nodes' to see this node join the cluster.
+    [master-3] swap kube-vip kubeconfig to admin-localhost.conf
+      master-3: swapped kube-vip kubeconfig: admin.conf -> admin-localhost.conf
+    [master-3] configure kubectl for ssh user
+      master-3: kubeconfig installed at /home/demo/.kube/config for demo
+    phase control-plane-join done (4m6.382s)
+--- phase workers-join       [run]
+    [master-1] install kube-vip static pod (vip=192.168.100.100, v1.1.1, arp)
+      master-1: kube-vip manifest already present with component label, correct image and kubeconfig admin-localhost.conf; skipping generation
+    [master-1] swap kube-vip kubeconfig to admin-localhost.conf
+      master-1: kube-vip kubeconfig already on admin-localhost.conf (or manifest absent)
+    [master-1] wait for API reachability
+      master-1: API reachable
+    [worker-1] set kubelet node-ip=192.168.100.45
+      worker-1: node-ip set on /etc/default/kubelet: --node-ip=192.168.100.45
+    [worker-1] kubeadm join (worker)
+      worker-1: [preflight] Running pre-flight checks
+      worker-1: [preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+      worker-1: [preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+      worker-1: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      worker-1: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      worker-1: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      worker-1: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      worker-1: [kubelet-start] Starting the kubelet
+      worker-1: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      worker-1: [kubelet-check] The kubelet is healthy after 501.905042ms
+      worker-1: [kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+      worker-1: 
+      worker-1: This node has joined the cluster:
+      worker-1: * Certificate signing request was sent to apiserver and a response was received.
+      worker-1: * The Kubelet was informed of the new secure connection details.
+      worker-1: 
+      worker-1: Run 'kubectl get nodes' on the control-plane to see this node join the cluster.
+    [worker-2] set kubelet node-ip=192.168.100.32
+      worker-2: node-ip set on /etc/default/kubelet: --node-ip=192.168.100.32
+    [worker-2] kubeadm join (worker)
+      worker-2: [preflight] Running pre-flight checks
+      worker-2: [preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+      worker-2: [preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+      worker-2: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      worker-2: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      worker-2: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      worker-2: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      worker-2: [kubelet-start] Starting the kubelet
+      worker-2: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      worker-2: [kubelet-check] The kubelet is healthy after 502.718176ms
+      worker-2: [kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+      worker-2: 
+      worker-2: This node has joined the cluster:
+      worker-2: * Certificate signing request was sent to apiserver and a response was received.
+      worker-2: * The Kubelet was informed of the new secure connection details.
+      worker-2: 
+      worker-2: Run 'kubectl get nodes' on the control-plane to see this node join the cluster.
+    [worker-3] set kubelet node-ip=192.168.100.29
+      worker-3: node-ip set on /etc/default/kubelet: --node-ip=192.168.100.29
+    [worker-3] kubeadm join (worker)
+      worker-3: [preflight] Running pre-flight checks
+      worker-3: [preflight] Reading configuration from the "kubeadm-config" ConfigMap in namespace "kube-system"...
+      worker-3: [preflight] Use 'kubeadm init phase upload-config kubeadm --config your-config-file' to re-upload it.
+      worker-3: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/instance-config.yaml"
+      worker-3: [patches] Applied patch of type "application/strategic-merge-patch+json" to target "kubeletconfiguration"
+      worker-3: [kubelet-start] Writing kubelet configuration to file "/var/lib/kubelet/config.yaml"
+      worker-3: [kubelet-start] Writing kubelet environment file with flags to file "/var/lib/kubelet/kubeadm-flags.env"
+      worker-3: [kubelet-start] Starting the kubelet
+      worker-3: [kubelet-check] Waiting for a healthy kubelet at http://127.0.0.1:10248/healthz. This can take up to 4m0s
+      worker-3: [kubelet-check] The kubelet is healthy after 505.297353ms
+      worker-3: [kubelet-start] Waiting for the kubelet to perform the TLS Bootstrap
+      worker-3: 
+      worker-3: This node has joined the cluster:
+      worker-3: * Certificate signing request was sent to apiserver and a response was received.
+      worker-3: * The Kubelet was informed of the new secure connection details.
+      worker-3: 
+      worker-3: Run 'kubectl get nodes' on the control-plane to see this node join the cluster.
+    [master-1] label worker nodes (node-role.kubernetes.io/worker)
+      master-1: node/worker-1 labeled
+      master-1: node/worker-2 labeled
+      master-1: node/worker-3 labeled
+    phase workers-join       done (10.446s)
+--- phase cni                [run]
+    [master-1] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [master-2] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [master-3] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [worker-1] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [worker-2] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [worker-3] kube-ovn node prerequisites (OVS/tunnel kernel modules)
+    [master-1] label Kube-OVN master nodes
+      master-1: node/master-1 labeled
+      master-1: node/master-2 labeled
+      master-1: node/master-3 labeled
+    [master-1] Kube-OVN v1.16.2 (tunnel=geneve, join=100.64.0.0/16)
+    [master-1] install Kube-OVN CNI (v1.16.2, tunnel=geneve)
+      master-1: Release "kube-ovn" does not exist. Installing it now.
+      master-1: NAME: kube-ovn
+      master-1: LAST DEPLOYED: Thu Sep 17 05:53:03 2026
+      master-1: NAMESPACE: kube-system
+      master-1: STATUS: deployed
+      master-1: REVISION: 1
+      master-1: TEST SUITE: None
+      master-1: kube-ovn v1.16.2 installed (tunnel=geneve)
+    [master-1] wait for kube-ovn rollout
+      master-1: waiting for kube-ovn to create the ovs-ovn / kube-ovn-cni DaemonSets...
+      master-1: Waiting for daemon set "ovs-ovn" rollout to finish: 0 of 6 updated pods are available...
+      master-1: WARN: ovs-ovn not Ready within timeout; check 'kubectl -n kube-system get pods'
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 0 of 6 updated pods are available...
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 1 of 6 updated pods are available...
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 2 of 6 updated pods are available...
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 3 of 6 updated pods are available...
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 4 of 6 updated pods are available...
+      master-1: Waiting for daemon set "kube-ovn-cni" rollout to finish: 5 of 6 updated pods are available...
+      master-1: daemon set "kube-ovn-cni" successfully rolled out
+    phase cni                done (5m38.608s)
+--- phase post-validate      [run]
+    [master-1] record management IPs on node objects
+      master-1: node/master-1 annotated
+      master-1: node/master-2 annotated
+      master-1: node/master-3 annotated
+      master-1: node/worker-1 annotated
+      master-1: node/worker-2 annotated
+      master-1: node/worker-3 annotated
+    [master-1] keep workloads off the control-plane (apply taint)
+      master-1: node/master-1 modified
+      master-1: node/master-2 modified
+      master-1: node/master-3 modified
+      master-1: control-plane NoSchedule taint enforced (workloads keep off the masters)
+    [master-1] post-validate cluster health
+      master-1: -- nodes --
+      master-1: NAME       STATUS     ROLES           AGE     VERSION       INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+      master-1: master-1   Ready      control-plane   10m     v1.35.6-ckp   192.168.100.43   <none>        Ubuntu 24.04.5 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: master-2   Ready      control-plane   7m56s   v1.35.6-ckp   192.168.100.44   <none>        Ubuntu 24.04.4 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: master-3   NotReady   control-plane   5m52s   v1.35.6-ckp   192.168.100.20   <none>        Ubuntu 24.04.4 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: worker-1   NotReady   worker          5m46s   v1.35.6-ckp   192.168.100.45   <none>        Ubuntu 24.04.4 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: worker-2   Ready      worker          5m44s   v1.35.6-ckp   192.168.100.32   <none>        Ubuntu 24.04.4 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: worker-3   Ready      worker          5m41s   v1.35.6-ckp   192.168.100.29   <none>        Ubuntu 24.04.4 LTS   6.8.0-138-generic   containerd://2.2.5
+      master-1: ready=4 total=6 expected=6
+      master-1: -- non-running system pods (if any) --
+      master-1: coredns-57f8cbb4dc-hp4kk               1/1   Running    0     9m53s
+      master-1: coredns-57f8cbb4dc-mg2w6               1/1   Running    0     9m53s
+      master-1: etcd-master-1                          1/1   Running    0     9m59s
+      master-1: etcd-master-2                          1/1   Running    0     7m54s
+      master-1: etcd-master-3                          1/1   Running    0     5m51s
+      master-1: kube-apiserver-master-1                1/1   Running    0     9m59s
+      master-1: kube-apiserver-master-2                1/1   Running    0     7m54s
+      master-1: kube-apiserver-master-3                1/1   Running    0     5m51s
+      master-1: kube-controller-manager-master-1       1/1   Running    0     9m59s
+      master-1: kube-controller-manager-master-2       1/1   Running    0     7m54s
+      master-1: kube-controller-manager-master-3       1/1   Running    0     5m51s
+      master-1: kube-ovn-cni-4pszd                     1/1   Running    0     5m29s
+      master-1: kube-ovn-cni-5jx5s                     1/1   Running    0     5m29s
+      master-1: kube-ovn-cni-6rkvv                     1/1   Running    0     5m29s
+      master-1: kube-ovn-cni-hbpwn                     1/1   Running    0     5m29s
+      master-1: kube-ovn-cni-x7pr6                     1/1   Running    0     5m29s
+      master-1: kube-ovn-cni-z8lb5                     1/1   Running    0     5m29s
+      master-1: kube-ovn-controller-578f9ccc64-4w2w8   1/1   Running    0     5m29s
+      master-1: kube-ovn-controller-578f9ccc64-bkszv   1/1   Running    0     5m29s
+      master-1: kube-ovn-controller-578f9ccc64-qmfvw   1/1   Running    0     5m29s
+      master-1: kube-ovn-monitor-65fbc76698-w77m4      0/1   Running    0     5m29s
+      master-1: kube-ovn-pinger-2wr4n                  0/1   Init:0/1   0     5m29s
+      master-1: kube-ovn-pinger-lpxdt                  0/1   Init:0/1   0     5m29s
+      master-1: kube-ovn-pinger-p7mk8                  0/1   Running    0     5m29s
+      master-1: kube-ovn-pinger-r9hfl                  0/1   Running    0     5m29s
+      master-1: kube-ovn-pinger-ttl9z                  0/1   Init:0/1   0     5m29s
+      master-1: kube-ovn-pinger-vv6tg                  0/1   Running    0     5m29s
+      master-1: kube-proxy-2mjk2                       1/1   Running    0     7m56s
+      master-1: kube-proxy-8kz59                       1/1   Running    0     5m44s
+      master-1: kube-proxy-jnccg                       1/1   Running    0     5m41s
+      master-1: kube-proxy-klmrx                       1/1   Running    0     5m46s
+      master-1: kube-proxy-l8kt8                       1/1   Running    0     5m52s
+      master-1: kube-proxy-tmxvj                       1/1   Running    0     9m53s
+      master-1: kube-scheduler-master-1                1/1   Running    0     9m59s
+      master-1: kube-scheduler-master-2                1/1   Running    0     7m54s
+      master-1: kube-scheduler-master-3                1/1   Running    0     5m51s
+      master-1: kube-vip-master-1                      1/1   Running    0     9m44s
+      master-1: kube-vip-master-2                      1/1   Running    0     7m54s
+      master-1: kube-vip-master-3                      1/1   Running    0     5m51s
+      master-1: ovn-central-669778b5cf-k74jf           1/1   Running    0     5m29s
+      master-1: ovn-central-669778b5cf-rs2h5           1/1   Running    0     5m29s
+      master-1: ovn-central-669778b5cf-w68ft           1/1   Running    0     5m29s
+      master-1: ovs-ovn-2pn95                          1/1   Running    0     5m29s
+      master-1: ovs-ovn-55tzp                          0/1   Running    0     5m29s
+      master-1: ovs-ovn-5q5lj                          1/1   Running    0     5m29s
+      master-1: ovs-ovn-6kwrz                          1/1   Running    0     5m29s
+      master-1: ovs-ovn-l298z                          0/1   Running    0     5m29s
+      master-1: ovs-ovn-n2ctm                          1/1   Running    0     5m29s
+      master-1: -- kube-vip --
+      master-1: NAME                READY   STATUS    RESTARTS   AGE     IP               NODE       NOMINATED NODE   READINESS GATES
+      master-1: kube-vip-master-1   1/1     Running   0          9m45s   192.168.100.43   master-1   <none>           <none>
+      master-1: kube-vip-master-2   1/1     Running   0          7m55s   192.168.100.44   master-2   <none>           <none>
+      master-1: kube-vip-master-3   1/1     Running   0          5m52s   192.168.100.20   master-3   <none>           <none>
+      master-1: VIP 192.168.100.100 present on this node
+      master-1: post-validate complete
+    phase post-validate      done (2.261s)
+--- timing summary: 8 phase(s) ---
+    validate           45.382s
+    stores             0s
+    baseline           1m53.348s
+    control-plane-init 1m53.308s
+    control-plane-join 4m6.382s
+    workers-join       10.446s
+    cni                5m38.608s
+    post-validate      2.261s
+=== DEPLOY COMPLETE (total 14m30s) ===
+Run `ckpctl info --state ckpctl-state.json` for endpoints and kubeconfig fetch instructions.
+
+=== post-deploy: installing 1 add-on(s): metrics-server ===
+  [master-1] helm present: v3.21.2+g1259634
+  [master-1] helm install "metrics-server" (chart oci://registry-1.docker.io/coredgehelm/metrics-server) into ns/kube-system
+    Release "metrics-server" does not exist. Installing it now.
+    NAME: metrics-server
+    LAST DEPLOYED: Thu Sep 17 05:58:37 2026
+    NAMESPACE: kube-system
+    STATUS: deployed
+    REVISION: 1
+    TEST SUITE: None
+    NOTES:
+    ***********************************************************************
+    * Metrics Server                                                      *
+    ***********************************************************************
+      Chart version: 3.13.0
+      App version:   0.8.0
+      Image tag:     docker.io/coredgeio/metrics-server:v0.7.2
+    ***********************************************************************
+    helm release metrics-server applied in ns/kube-system
+    check: deployment "metrics-server" successfully rolled out
+    check: apiservice.apiregistration.k8s.io/v1beta1.metrics.k8s.io condition met
+=== add-on "metrics-server" installed ===
+
+SUCCESS

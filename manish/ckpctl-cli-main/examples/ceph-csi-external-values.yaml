@@ -1,0 +1,96 @@
+# ceph-csi against an EXTERNAL Ceph cluster — SITE values.
+#
+#   ckpctl addon install ceph-csi-rbd    --values ceph-csi-rbd-values.yaml
+#   ckpctl addon install ceph-csi-cephfs --values ceph-csi-cephfs-values.yaml
+#
+# ONE FILE PER DRIVER. Copy this file twice and pick the matching storageClass
+# block in each — do NOT point both commands at this file unchanged. Both charts
+# read the same `storageClass` key, and the block below is the RBD one (it sets
+# `pool`, not `fsName`), so installing CephFS with it does not ignore the block:
+# it creates a CephFS StorageClass that cannot provision.
+#
+# ckpctl's catalog supplies the chart, the namespace and the image redirects.
+# Everything below is site-specific and lives ONLY here, never in ckpctl:
+# where your Ceph is, who you authenticate as, and which pool/filesystem to use.
+#
+# The connection and credential blocks are identical for both drivers; only the
+# storageClass block differs (pool vs fsName). Both layouts are shown below.
+#
+# ⚠️ CONTAINS A CEPH SECRET. Treat it like any other credential file: keep it out
+# of git, chmod 600. Ask your Ceph admin for a scoped cephx user (one per
+# cluster, per pool) — NOT client.admin. Creating those users is the Ceph
+# admin's job; ckpctl does not manage the Ceph cluster.
+#
+# Where each value comes from, on a Ceph mon host:
+#   clusterID  ->  ceph fsid
+#   monitors   ->  ceph mon dump          (use the v1 port 6789, or 3300 for v2)
+#   userID/Key ->  ceph auth get-or-create client.<name> <caps...>
+#   pool       ->  ceph osd pool ls
+#   fsName     ->  ceph fs ls
+
+# ---------------------------------------------------------------- connection
+
+# Maps a clusterID to its monitors. The clusterID is conventionally the Ceph
+# FSID, and MUST match the clusterID used in the storageClass below.
+csiConfig:
+  - clusterID: "REPLACE-with-ceph-fsid"
+    monitors:
+      - "10.64.200.11:6789"
+      - "10.64.200.12:6789"
+      - "10.64.200.13:6789"
+
+# ------------------------------------------------------------- credentials
+
+# The chart defaults secret.create to false, which is why nothing works until
+# this block is supplied. userID must NOT include the "client." prefix:
+# for `client.kubernetes-rbd`, put `kubernetes-rbd`.
+secret:
+  create: true
+  # name: csi-rbd-secret          # csi-cephfs-secret for the CephFS driver
+  userID: "REPLACE-cephx-user"
+  userKey: "REPLACE-cephx-key"
+
+# ------------------------------------------------------------ StorageClass
+
+# --- For ceph-csi-rbd (block) -----------------------------------------------
+storageClass:
+  create: true
+  name: ceph-rbd
+  clusterID: "REPLACE-with-ceph-fsid"
+  pool: "REPLACE-rbd-pool"
+  reclaimPolicy: Delete
+  allowVolumeExpansion: true
+  # Mark it the cluster default only if you mean it — and note that Cloud
+  # Orbiter's MongoDB must stay on LOCAL storage, not Ceph (HLD §3.2 breaks that
+  # circular dependency deliberately). Pin MongoDB to a local class explicitly
+  # before making Ceph the default.
+  # annotations:
+  #   storageclass.kubernetes.io/is-default-class: "true"
+  #
+  # imageFeatures: for KubeVirt live migration you need RWX in Block volumeMode.
+  # Keep the default "layering" — exclusive-lock would prevent the multi-node
+  # attach that live migration performs. RWX+Block is requested by the PVC, not
+  # configured here, so no extra StorageClass is needed for it.
+  imageFeatures: "layering"
+
+# --- For ceph-csi-cephfs (shared filesystem, RWX) ---------------------------
+# Swap the block above for this one when installing the CephFS driver.
+# storageClass:
+#   create: true
+#   name: ceph-fs
+#   clusterID: "REPLACE-with-ceph-fsid"
+#   fsName: "REPLACE-cephfs-filesystem"
+#   reclaimPolicy: Delete
+#   allowVolumeExpansion: true
+
+# ------------------------------------------------------------- snapshots
+
+# Requires the VolumeSnapshot CRDs: install the `snapshot-controller` add-on
+# first (`ckpctl addon install snapshot-controller`). Skip this block if you
+# have not.
+# volumeSnapshotClass:
+#   create: true
+#   name: ceph-rbd-snapclass
+#   clusterID: "REPLACE-with-ceph-fsid"
+#   annotations:
+#     snapshot.storage.kubernetes.io/is-default-class: "true"

@@ -1,0 +1,17 @@
+# cert-manager chart v1.19.2 (coredgehelm) — image list for airgap bundling.
+#
+# Rendered (not hand-written) on 2026-07-13 via:
+#   helm pull oci://registry-1.docker.io/coredgehelm/cert-manager --version v1.19.2
+#   helm template cert-manager cert-manager-v1.19.2.tgz -f <catalog values> \
+#     | grep -oE '"?image"?: *"?\S+:\S+' ... | sort -u
+#   (+ the --acme-http01-solver-image= controller argument for the runtime-only
+#    acmesolver image)
+#
+# NOTE: docker.io/coredgeio/cert-manager-acmesolver has NO public tags as of
+# 2026-07-13 (repo absent) — mirroring it fails until the charts team pushes it.
+# It is needed only for ACME HTTP01/DNS01 challenge solving, not for install.
+docker.io/coredgeio/cert-manager-controller:v1.19.2
+docker.io/coredgeio/cert-manager-webhook:v1.19.2
+docker.io/coredgeio/cert-manager-cainjector:v1.19.2
+docker.io/coredgeio/cert-manager-startupapicheck:v1.19.2
+docker.io/coredgeio/cert-manager-acmesolver:v1.19.2

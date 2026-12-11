@@ -1,0 +1,67 @@
+{
+  "_comment": [
+    "The ngco-dev cluster. Generated from this site's provisioning, not hand-edited.",
+    "Regenerate and commit whenever machines are replaced - see README.md."
+  ],
+  "_kube_vip_comment": [
+    "OFF. kube-vip claims an address by shouting on the local network, which a cloud",
+    "network does not carry. The load balancer above is the cluster address instead."
+  ],
+  "_vip_comment": [
+    "The internal load balancer's private address. It has one per zone",
+    "(10.64.156.253, 10.64.110.230, 10.64.88.148) and the cluster was built on the",
+    "third; kubeadm recorded controlPlaneEndpoint 10.64.88.148:6443, so this value",
+    "must not be changed on an existing cluster."
+  ],
+  "apiserver_cert_sans": [
+    "ngco-dev-api-pub-21b2dd4b01530e0d.elb.ap-south-1.amazonaws.com",
+    "ngco-dev-api-int-6d4b6a974b3a9460.elb.ap-south-1.amazonaws.com"
+  ],
+  "byoh": true,
+  "cni": "kubeovn",
+  "join_cidr": "100.64.0.0/16",
+  "k8s_version": "1.35.6",
+  "kube_vip": {
+    "enabled": false
+  },
+  "masters": [
+    {
+      "mgmt_ip": "10.64.78.186",
+      "name": "master-1",
+      "node_ip": "10.64.78.186",
+      "role": "master"
+    },
+    {
+      "mgmt_ip": "10.64.124.139",
+      "name": "master-2",
+      "node_ip": "10.64.124.139",
+      "role": "master"
+    },
+    {
+      "mgmt_ip": "10.64.138.137",
+      "name": "master-3",
+      "node_ip": "10.64.138.137",
+      "role": "master"
+    }
+  ],
+  "os": "ubuntu",
+  "pod_cidr": "10.244.0.0/16",
+  "service_cidr": "10.96.0.0/12",
+  "ssh_key": "/home/ubuntu/.ssh/id_rsa",
+  "ssh_user": "ubuntu",
+  "vip": "10.64.88.148",
+  "workers": [
+    {
+      "mgmt_ip": "10.64.87.234",
+      "name": "worker-1",
+      "node_ip": "10.64.87.234",
+      "role": "worker"
+    },
+    {
+      "mgmt_ip": "10.64.103.247",
+      "name": "worker-2",
+      "node_ip": "10.64.103.247",
+      "role": "worker"
+    }
+  ]
+}

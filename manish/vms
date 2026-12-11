@@ -1,0 +1,15 @@
+#!/bin/bash
+set -x
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde1
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde2
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde3
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde4
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde5
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde6
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde7
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde8
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde9
+sudo qemu-img convert -f qcow2 -O raw ~/monitroing/ubuntu-24.04-cloudimg.img /dev/sde10
+
+
+sudo virt-install --name master1 --memory 8192 --vcpus 4 --disk path=/dev/sde1,format=raw,bus=virtio --network network=default,model=virtio --os-variant ubuntu24.04 --import --cloud-init user-data=user-data --graphics none --console pty,target_type=serial

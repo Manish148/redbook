@@ -1,0 +1,55 @@
+name: release
+
+# Build the ckpctl binaries and publish them as a GitHub Release (downloadable
+# from the repo's Releases page) whenever a version tag is pushed:
+#   git tag v0.1.0 && git push origin v0.1.0
+# Or trigger manually from the Actions tab against an existing/desired tag.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build the release for (e.g. v0.1.0)'
+        required: true
+
+permissions: {}   # deny by default; the job below scopes what it actually needs
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to create the release + upload assets
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.5'
+
+      - name: Resolve tag
+        id: t
+        run: echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release binaries (+ checksums) and airgap tarball
+        run: |
+          make release  VERSION="${{ steps.t.outputs.tag }}"
+          make tarball   VERSION="${{ steps.t.outputs.tag }}"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.t.outputs.tag }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/release/* dist/*.tar.gz --clobber
+          else
+            gh release create "$TAG" dist/release/* dist/*.tar.gz \
+              --title "ckpctl $TAG" \
+              --generate-notes
+          fi

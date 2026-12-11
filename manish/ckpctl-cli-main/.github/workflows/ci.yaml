@@ -1,0 +1,147 @@
+name: ci
+
+# Tests every pull request, and every push to main.
+#
+# Until this existed, NOTHING checked a pull request. `go vet` and `go test`
+# ran only in nightly.yml and rc.yml — that is, after a change had already been
+# merged, or when cutting a release candidate. So a PR could be reviewed,
+# approved and merged with a failing test suite, and the first anyone heard of
+# it was the next morning's nightly, by which point the break is on main and
+# whoever merged has moved on.
+#
+# The push-to-main trigger is not redundant with the PR one, though not for the
+# reason first given here. On a pull_request event, actions/checkout takes
+# GitHub's synthetic MERGE ref — the PR's head already merged into the base — so
+# a PR is tested against main, not against its own head alone.
+#
+# That merge ref is computed when the PR last changed, and goes stale the moment
+# another PR merges. Two PRs that were each green against yesterday's main can
+# still break it between them, and neither gets re-run. The push trigger is what
+# tests the tree that actually exists on main afterwards, and it is also what
+# keeps the branch's status honest after an admin merge or a direct push.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read   # deny everything else; this job only ever reads the code
+
+# One run per branch or PR. A superseded run is telling you about code nobody
+# is looking at any more, so cancelling it is free — unlike nightly.yml, which
+# must never be cancelled mid-publish.
+# Keyed on the PR NUMBER for pull_request events, not the branch name:
+# head_ref is only the branch, so two forks both pushing a "patch-1" would land
+# in the same group and cancel each other's runs. github.ref covers push events.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # Full history: the lint step compares against origin/main, and a
+          # shallow clone has no such ref to compare with.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          # Read from go.mod rather than hardcoded here, so the version cannot
+          # drift from what the module actually declares. Same reasoning as
+          # nightly.yml.
+          go-version-file: go.mod
+
+      # Through the Makefile, not bare `go` commands, so CI runs exactly what a
+      # developer runs locally. If the two ever diverge, the Makefile is the one
+      # people actually use, and CI silently testing something else is worse
+      # than not testing at all.
+      - name: Vet
+        run: make vet
+
+      # The deterministic review gate. Pinned, not "latest": a linter that
+      # changes what it reports between runs turns a green PR red with no commit
+      # in between, and the whole point of this step is that its verdict is the
+      # same every time.
+      #
+      # Comparing against the base branch needs that branch present, hence
+      # fetch-depth: 0 on the checkout above.
+      - name: Read the pinned golangci-lint version
+        id: lintpin
+        run: echo "version=$(cat .golangci-version)" >> "$GITHUB_OUTPUT"
+
+      # NOTE: on a push to main this step reports nothing by construction.
+      # .golangci.yml compares against origin/main, and on main that diff is
+      # empty — so a green lint step here is not evidence that main is clean.
+      # `make check-all` is the only view of the whole repository (review).
+      - name: Lint
+        # v7, NOT v6. v6 refuses a golangci-lint v2 version string outright
+        # ("golangci-lint v2 is not supported by golangci-lint-action v6") and
+        # fails during install, so the linter never runs at all — the step goes
+        # red for the wrong reason and a green one would have proved nothing.
+        # Caught only by reading this workflow's own first CI run: the tool was
+        # verified locally and the wiring was not.
+        uses: golangci/golangci-lint-action@v7
+        with:
+          # Read from .golangci-version, the same file `make check` asserts
+          # against, so the pinned version has ONE home. Repeating it here was
+          # the last way this gate could still disagree with a laptop about
+          # whether a branch is clean (review).
+          version: ${{ steps.lintpin.outputs.version }}
+          # No args on purpose. Every flag, including which revision to compare
+          # against, lives in .golangci.yml, so this step and a developer's
+          # `make check` enforce the same thing by construction.
+
+      - name: Test
+        run: make test-race
+
+      # Build last, but NOT because it catches compile errors the steps above
+      # miss — `go vet ./...` and `go test ./...` both compile every package in
+      # the module, including ones no test imports, so that gap does not exist.
+      #
+      # What this adds is the real release target: CGO_ENABLED=0 with the
+      # version ldflags, which is what actually ships.
+      #
+      # The build alone would not prove the ldflags work. `-X pkg.name=value` is
+      # SILENTLY IGNORED when that symbol does not exist, so renaming
+      # main.version would leave every build green and every released binary
+      # reporting "dev" — the stamping quietly gone with nothing to notice it.
+      # So: build with known values and make the binary say them back. This step
+      # fails if any of the three targets stops resolving.
+      - name: Build
+        run: |
+          set -euo pipefail
+          make build VERSION=ci-probe-version COMMIT=ci-probe-commit DATE=ci-probe-date
+          out="$(./dist/ckpctl version)"
+          echo "$out"
+          for want in ci-probe-version ci-probe-commit ci-probe-date; do
+            case "$out" in
+              *"$want"*) ;;
+              *) echo "::error::ldflag did not take effect — '$want' missing from: $out"; exit 1 ;;
+            esac
+          done
+
+      # gofmt is not enforced by vet or test, so formatting drift accumulates
+      # silently and then turns an unrelated PR's diff into noise. Reported as a
+      # failure with the file list and the fix, rather than reformatting the
+      # branch behind the author's back.
+      - name: Check formatting
+        run: |
+          set -euo pipefail
+          # No `|| true`, and no discarded stderr. Both were here, and together
+          # they meant gofmt failing to parse or read a file produced empty
+          # output and a PASS — the check reporting "all clean" precisely when
+          # it had not been able to look. A tool that cannot run must fail the
+          # step, not approve it.
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::these files are not gofmt-clean — run 'make fmt' and commit the result"
+            echo "$unformatted"
+            exit 1
+          fi
+          echo "all files are gofmt-clean"

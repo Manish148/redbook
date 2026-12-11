@@ -1,0 +1,56 @@
+# CKP prerequisites — FULLY AIRGAPPED single-node (all-in-one), driven entirely
+# by this one form: container images come from a local registry, OS packages from
+# a local apt/yum repo, and NOTHING is pulled from the internet.
+#
+#   ckpctl deploy --prereq examples/airgap-single-node.prereq.yaml --ssh-password '…'
+#
+# The easiest way to stand up the two local stores this form points at is the
+# bundle workflow (no manual registry/serve commands):
+#   on a connected box:  ckpctl bundle create  --k8s-version 1.34.3 --cni calico --os ubuntu \
+#                          --from registry.coredge.io/cdc/coredgeio --reg-user '…' --reg-pass '…'
+#   carry ckp-bundle.tgz to this node, then:
+#   on the airgapped node: ckpctl bundle install --bundle ckp-bundle.tgz --ssh-password '…'
+# (`bundle install` reads this same form's shape; the explicit form below shows
+#  exactly what it wires up, so you can also run plain `deploy --prereq`.)
+#
+# NOTE: comments must be on their own line (a '#' can be part of a value).
+customer:
+  name: "Airgap Quick Start"
+  environment: "airgapped-dc"
+ckp:
+  selected_os: "ubuntu"            # or "rhel" (RHEL/Rocky 8.5 & 9.x)
+  k8s_version: "1.34.3"
+  ckp_distro: "yes"
+
+  auth_method: "password"          # or "ssh-key" + ansible_ssh_key_path
+  ansible_user: "ubuntu"
+
+  # This one machine is control-plane + worker. Use ITS OWN IP — the local
+  # registry and apt repo below are served from this same node.
+  master_nodes:
+    - "10.0.0.5"
+  worker_nodes: []
+
+  selected_cni: "calico"
+  cni_version: "3.30.5"
+  pod_network_cidr: "10.244.0.0/16"
+  calico_encapsulation: "VXLAN"
+  schedule_workload_to_master: "yes"
+
+  # IMAGES — pull every container image from the local registry on this node.
+  #  plain_http : the local registry (registry:2 on :5000) speaks plain HTTP.
+  #  pre_seeded : the registry is ALREADY populated (bundle install / a manual
+  #               mirror) — pull from it, don't try to stand it up or seed it
+  #               (seeding pulls from upstream and would fail on a severed node).
+  registry:
+    use_local_reg: "yes"
+    docker_reg: "10.0.0.5:5000"
+    docker_repo: "coredgeio"
+    plain_http: "yes"
+    pre_seeded: "yes"
+
+  # OS PACKAGES — install socat/conntrack from the local apt repo on this node,
+  # not the internet. (rhel: local_repo is a yum baseurl; install "socat,conntrack-tools".)
+  packages:
+    local_repo: "http://10.0.0.5:8080"
+    install: "socat,conntrack"

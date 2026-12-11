@@ -1,0 +1,73 @@
+{
+  "completed": {
+    "baseline": true,
+    "cni": true,
+    "control-plane-init": true,
+    "control-plane-join": true,
+    "post-validate": true,
+    "stores": true,
+    "validate": true,
+    "workers-join": true
+  },
+  "k8s_version": "1.35.6",
+  "vip": "192.168.100.100",
+  "started_at": "2026-09-17T05:44:04Z",
+  "updated_at": "2026-09-17T05:58:34Z",
+  "config": {
+    "masters": [
+      {
+        "name": "master-1",
+        "mgmt_ip": "192.168.100.43",
+        "role": "master"
+      },
+      {
+        "name": "master-2",
+        "mgmt_ip": "192.168.100.44",
+        "role": "master"
+      },
+      {
+        "name": "master-3",
+        "mgmt_ip": "192.168.100.20",
+        "role": "master"
+      }
+    ],
+    "workers": [
+      {
+        "name": "worker-1",
+        "mgmt_ip": "192.168.100.45",
+        "role": "worker"
+      },
+      {
+        "name": "worker-2",
+        "mgmt_ip": "192.168.100.32",
+        "role": "worker"
+      },
+      {
+        "name": "worker-3",
+        "mgmt_ip": "192.168.100.29",
+        "role": "worker"
+      }
+    ],
+    "vip": "192.168.100.100",
+    "k8s_version": "1.35.6",
+    "registry": "docker.io/coredgeio",
+    "pkg_mirror": "",
+    "pod_cidr": "10.244.0.0/16",
+    "service_cidr": "10.96.0.0/12",
+    "hardening": "baseline",
+    "os": "ubuntu",
+    "byoh": true,
+    "cni": "kubeovn",
+    "kube_ovn_version": "v1.16.2",
+    "join_cidr": "100.64.0.0/16",
+    "ovn_tunnel_type": "geneve",
+    "kube_vip": {
+      "version": "v1.1.1",
+      "image": "docker.io/coredgeio/kube-vip",
+      "mode": "arp",
+      "leader_election": true
+    },
+    "ssh_user": "demo",
+    "ssh_key": "/tmp/ckpctl-ssh-2064866830/id_ckpctl"
+  }
+}

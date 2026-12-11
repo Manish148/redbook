@@ -1,0 +1,30 @@
+{
+  "_comment": [
+    "The ngco-dev cluster: the decisions, not the machines.",
+    "The machine list and the API load-balancer names live in dev.json, which is",
+    "produced from whatever provisions this site's machines - see README.md."
+  ],
+  "_kube_vip_comment": [
+    "OFF. kube-vip claims an address by shouting on the local network, which a cloud",
+    "network does not carry. The load balancer above is the cluster address instead."
+  ],
+  "_vip_comment": [
+    "The internal load balancer's private address. It has one per zone",
+    "(10.64.156.253, 10.64.110.230, 10.64.88.148) and the cluster was built on the",
+    "third; kubeadm recorded controlPlaneEndpoint 10.64.88.148:6443, so this value",
+    "must not be changed on an existing cluster."
+  ],
+  "byoh": true,
+  "cni": "kubeovn",
+  "join_cidr": "100.64.0.0/16",
+  "k8s_version": "1.35.6",
+  "kube_vip": {
+    "enabled": false
+  },
+  "os": "ubuntu",
+  "pod_cidr": "10.244.0.0/16",
+  "service_cidr": "10.96.0.0/12",
+  "ssh_key": "/home/ubuntu/.ssh/id_rsa",
+  "ssh_user": "ubuntu",
+  "vip": "10.64.88.148"
+}

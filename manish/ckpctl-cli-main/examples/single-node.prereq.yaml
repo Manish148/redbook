@@ -1,0 +1,74 @@
+# CKP prerequisites — single-node "quick start" (all-in-one).
+# One machine becomes control-plane + worker. Drive it the normal way:
+#   ckpctl deploy --prereq examples/single-node.prereq.yaml --ssh-password '…'
+# (or set $CKP_SSH_PASSWORD, or use auth_method: ssh-key + ansible_ssh_key_path).
+#
+# NOTE: comments must be on their own line (a '#' can be part of a value).
+customer:
+  name: "Quick Start"
+  environment: "demo"
+ckp:
+  # OS family: "ubuntu" or "rhel" (rhel covers RHEL/Rocky 8.5 & 9.x).
+  selected_os: "ubuntu"
+  k8s_version: "1.34.3"
+  # Use the signed CKP BYOH bundle.
+  ckp_distro: "yes"
+  # auth_method: "password" or "ssh-key".
+  auth_method: "password"
+  ansible_user: "ubuntu"
+  # For auth_method: ssh-key, set the key path instead of a password:
+  # ansible_ssh_key_path: "/home/me/.ssh/id_ed25519"
+
+  # This one machine — replace with its IP. No workers: the master also runs
+  # workloads (ckpctl auto-removes the control-plane taint for a single node).
+  master_nodes:
+    - "10.0.0.5"
+  worker_nodes: []
+
+  selected_cni: "calico"
+  cni_version: "3.30.5"
+  pod_network_cidr: "10.244.0.0/16"
+  calico_encapsulation: "VXLAN"
+  schedule_workload_to_master: "yes"
+
+  # ----------------------------------------------------------------------------
+  # IMAGES — online (default) vs offline (self-hosted on this node)
+  #
+  # ONLINE (default): leave the registry block below commented out. The node
+  # pulls images from the public CKP registry (needs internet on the node).
+  #
+  # OFFLINE / self-contained: UNCOMMENT the block and set docker_reg to THIS
+  # node's own IP + ":5000". ckpctl then detects the registry host is a cluster
+  # node, runs a local registry (registry:2 on :5000) ON the node, and seeds it
+  # by mirroring the CKP images from the public upstream THROUGH AN SSH TUNNEL
+  # from your laptop — so only SSH must reach the node. The node then pulls every
+  # image from its own :5000, and it doubles as a seed for future nodes.
+  #
+  # registry:
+  #   use_local_reg: "yes"
+  #   docker_reg: "10.0.0.5:5000"
+  #   docker_repo: "coredgeio"
+  #   reg_username: "robot"
+  #   reg_password: "********"
+  #
+  # (reg_username/reg_password are only needed if you seed from a PRIVATE
+  #  upstream rather than the public CKP registry; otherwise leave them out.)
+  # ----------------------------------------------------------------------------
+
+  # OS PACKAGES (apt/yum) — for a FULLY disconnected node
+  #
+  # A couple of small extras (socat, conntrack) are installed during setup.
+  # Online, they come from the node's distro mirror. For a node with NO internet
+  # at all, serve a local repo and point THE FORM at it here (no CLI flags) — the
+  # same document now drives the offline package install too:
+  #
+  # packages:
+  #   local_repo: "http://10.0.0.5:8080"   # flat apt repo (ubuntu) or yum baseurl (rhel)
+  #   install: "socat,conntrack"           # rhel: "socat,conntrack-tools"
+  #
+  # Equivalent CLI (still overrides the form):
+  #   ckpctl deploy --prereq … --apt-repo http://10.0.0.5:8080 --apt-packages socat,conntrack
+  #
+  # (The airgap bundle installer, `ckpctl bundle install`, serves the repo and
+  #  fills these in for you — see examples/airgap-single-node.prereq.yaml for a
+  #  complete, ready-to-run offline form.)

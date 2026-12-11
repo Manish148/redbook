@@ -1,0 +1,25 @@
+# velero — starter values for `ckpctl addon install velero --values examples/velero-values.yaml`
+# Velero needs an S3-compatible bucket to store backups — fill in the four <...> fields.
+# Any S3 endpoint works: in-cluster MinIO / Rook-Ceph RGW, or an external object store.
+
+credentials:
+  useSecret: true
+  secretContents:
+    cloud: |
+      [default]
+      aws_access_key_id = <access-key>
+      aws_secret_access_key = <secret-key>
+
+configuration:
+  backupStorageLocation:
+    - name: default
+      provider: aws                    # "aws" = the S3 protocol, not Amazon specifically
+      bucket: <bucket-name>
+      config:
+        region: minio                  # any non-empty value for non-AWS endpoints
+        s3ForcePathStyle: "true"       # required for MinIO / RGW
+        s3Url: http://<s3-endpoint>    # e.g. http://rook-ceph-rgw-ckp-store.rook-ceph.svc
+  volumeSnapshotLocation: []           # use CSI snapshots via the ceph-block snapshot class
+
+snapshotsEnabled: false                # file-level backup by default; enable with a CSI snapshotclass
+deployNodeAgent: true                  # node-agent (kopia) for PV file backups

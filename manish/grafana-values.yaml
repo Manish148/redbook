@@ -1,0 +1,45 @@
+replicas: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+service:
+  type: NodePort
+  nodePort: 30030
+
+persistence:
+  enabled: false
+
+plugins:
+  - grafana-opensearch-datasource
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus-kube-prometheus-prometheus.observability.svc.cluster.local:9090
+        isDefault: true
+
+      - name: Jaeger
+        type: jaeger
+        access: proxy
+        url: http://jaeger.observability.svc.cluster.local:16686
+
+      - name: OpenSearch
+        type: grafana-opensearch-datasource
+        access: proxy
+        url: http://opensearch-cluster-master.observability.svc.cluster.local:9200
+        jsonData:
+          database: "ss4o_logs-default-namespace"
+          flavor: "opensearch"
+          version: "3.8.0"
+          timeField: "@timestamp"

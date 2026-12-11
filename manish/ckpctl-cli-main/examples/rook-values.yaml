@@ -1,0 +1,100 @@
+# Example: target specific empty raw disks for Rook-Ceph OSDs.
+#
+# Merged AFTER the catalog's rook-ceph-cluster values (internal/addon/rook.go),
+# so you only need to override what's different — not repeat the whole values
+# file. Field names/nesting verified against the real rook-ceph-cluster v1.20.1
+# chart source (cephClusterSpec.storage, NOT a top-level "storage:" key).
+#
+# Usage:
+#   ckpctl addon install rook-ceph --values examples/rook-values.yaml <inventory>
+
+cephClusterSpec:
+  storage:
+    useAllNodes: false
+    useAllDevices: false
+    # Regex matched against disk device names on the selected nodes. The
+    # CATALOG DEFAULT is "^vd[b-z]|^sd[b-z]|^nvme[1-9]" on WORKER nodes — every
+    # matching disk that is EMPTY (no partitions, no filesystem; Rook skips
+    # anything in use) becomes an OSD automatically. A node with sdc+sdd+sde
+    # therefore contributes all three. Narrow it here only when nodes carry
+    # non-Ceph data disks the filter would otherwise grab. Check first:
+    #   ssh <node> lsblk -dnro NAME,TYPE,FSTYPE,MOUNTPOINT
+    deviceFilter: "^sdb$"
+
+    # Alternative to deviceFilter: target specific nodes/devices explicitly.
+    # nodes:
+    #   - name: "worker-1"
+    #     devices:
+    #       - name: "sdb"
+    #   - name: "worker-2"
+    #     devices:
+    #       - name: "sdb"
+
+# Optional: enable a shared/RWX CephFS filesystem (off by default in the
+# catalog values — cephFileSystems: []).
+# cephFileSystems:
+#   - name: ceph-filesystem
+#     spec:
+#       metadataPool:
+#         replicated:
+#           size: 3
+#       dataPools:
+#         - failureDomain: host
+#           replicated:
+#             size: 3
+#           name: data0
+#       metadataServer:
+#         activeCount: 1
+#         activeStandby: true
+#     storageClass:
+#       enabled: true
+#       isDefault: false
+#       name: ceph-filesystem
+#       pool: data0
+
+# Optional: expose the RGW S3 endpoint through the NGINX ingress (native
+# rook-ceph-cluster chart support — field names verified against the real
+# v1.20.2 chart values).
+#
+# IMPORTANT: helm REPLACES lists from user values (it does not deep-merge
+# them), so this block must be the COMPLETE object-store entry — the catalog's
+# pool/gateway spec below plus your ingress. Pool sizes here assume >=3
+# storage nodes (the catalog default on a 3-worker cluster); drop to 2/1 on
+# smaller labs.
+#
+# Steps:
+#   1. kubectl -n rook-ceph create secret tls rgw-tls --cert=<crt> --key=<key>
+#   2. uncomment, set the host, then (re-)run:
+#      ckpctl addon install rook-ceph --values <this file> <inventory>
+#
+# cephObjectStores:
+#   - name: ceph-objectstore
+#     spec:
+#       metadataPool:
+#         failureDomain: host
+#         replicated:
+#           size: 3
+#       dataPool:
+#         failureDomain: host
+#         replicated:
+#           size: 3
+#       preservePoolsOnDelete: false
+#       gateway:
+#         port: 80
+#         instances: 1
+#     storageClass:
+#       enabled: true
+#       name: ceph-bucket
+#       reclaimPolicy: Delete
+#       volumeBindingMode: Immediate
+#     ingress:
+#       enabled: true
+#       ingressClassName: nginx
+#       host:
+#         name: s3.your-domain.internal
+#         path: /
+#         pathType: Prefix
+#       tls:
+#         - hosts:
+#             - s3.your-domain.internal
+#           secretName: rgw-tls

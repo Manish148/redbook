@@ -1,0 +1,21 @@
+# KubeVirt v1.8.0 — image list for airgap bundling.
+#
+# virt-operator is the ONLY image literally present in the operator manifest
+# (verified 2026-07-07 against the real release asset:
+#   curl -sL -o kubevirt-operator.yaml \
+#     https://github.com/kubevirt/kubevirt/releases/download/v1.8.0/kubevirt-operator.yaml
+#   grep -o 'quay\.io/kubevirt/[a-zA-Z0-9_.:/-]*' kubevirt-operator.yaml | sort -u
+# ).
+#
+# The four operand images below are NOT in any file — they are assembled at
+# INSTALL TIME from the KubeVirt CR's spec.imageRegistry + spec.imageTag fields
+# (internal/addon/virt.go's kubevirtCR), one per component name. They are
+# documented here (not auto-discoverable) so the airgap bundle still carries
+# them — mirror all five before installing offline.
+#
+# Feed to: ckpctl bundle create --images examples/images/kubevirt.txt
+quay.io/kubevirt/virt-operator:v1.8.0
+quay.io/kubevirt/virt-api:v1.8.0
+quay.io/kubevirt/virt-controller:v1.8.0
+quay.io/kubevirt/virt-handler:v1.8.0
+quay.io/kubevirt/virt-launcher:v1.8.0

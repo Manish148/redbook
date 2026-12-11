@@ -1,0 +1,188 @@
+# golangci-lint configuration for ckpctl.
+#
+# This file is half of a two-part answer to a review loop: the deterministic
+# half. Anything a linter can decide is decided HERE, in CI, the same way every
+# time — so a reviewer (human or Copilot) has nothing left to say about it, and
+# .github/copilot-instructions.md can point at this file and call those classes
+# settled.
+#
+# Schema v2, matching golangci-lint 2.13.2. v1 and v2 differ substantially:
+# formatters moved out of `linters` into their own section, settings nest under
+# `linters.settings`, and staticcheck absorbed gosimple and stylecheck. Verified
+# with `golangci-lint config verify`.
+version: "2"
+
+run:
+  # No build tags and no GOOS/CGO pinning, deliberately, and the comment here
+  # used to claim otherwise: it said the module builds with CGO off and ships a
+  # static linux binary "so lint the same way", which `build-tags: []` does not
+  # do and nothing else here did either.
+  #
+  # Checked rather than guessed before removing the claim: the module has no
+  # build-constrained files and no OS-suffixed ones, so GOOS changes nothing
+  # about which files are analysed. If a `_linux.go` ever appears, this is the
+  # setting to revisit (review).
+  build-tags: []
+  timeout: 5m
+
+linters:
+  # Start from nothing and name every linter, rather than `default: standard`
+  # plus disables. A default set that changes between releases would silently
+  # change what CI enforces, and this file is cited by the review instructions
+  # as the definition of "already covered".
+  default: none
+  enable:
+    # --- the compiler cannot see these, which is the whole point ---
+    - errcheck       # unchecked error returns
+    - govet          # includes shadow + nilness below
+    - staticcheck    # SA5011 nil deref after nil check, and the SA/ST/QF families
+    - ineffassign    # assignments never read
+    - nilerr         # returns nil where err is non-nil
+    - errorlint      # %v where %w is meant; == comparison instead of errors.Is
+    - bodyclose      # http response bodies never closed
+    - exhaustive     # switch over an enum missing a case
+    - exhaustruct_v5 # keyed struct literal omitting a field (scoped below)
+    - contextcheck   # a function that should take the caller's context and does not
+    - misspell       # comment and string typos
+    - revive         # naming and idiom
+
+    # NOT enabled, deliberately, with the reason:
+    #
+    # sqlclosecheck / rowserrcheck — this module does not import database/sql
+    #   anywhere (checked: zero files). Enabling them adds config that can never
+    #   fire, and dead config is a lie about what CI enforces.
+    #
+    # exhaustruct_v5 is the near-miss to that rule and stays for a reason worth
+    # stating, since it currently reports nothing: in explicit-mode it is not
+    # dead config, it is an armed mechanism with nothing opted in yet. The
+    # difference is that a developer can turn it on for one struct by adding a
+    # directive above its declaration, whereas nothing a developer writes could
+    # ever make sqlclosecheck fire here. If that distinction stops holding —
+    # nobody uses the directive for a release or two — drop it.
+
+  settings:
+    govet:
+      # shadow and nilness are OFF by default and are two of the three classes
+      # this gate exists for: an `err` shadowed by := inside an if block leaves
+      # the outer one nil, and the function returns success after failing.
+      enable:
+        - shadow
+        - nilness
+
+    errcheck:
+      # Deferred Close on a read-only handle is the standard Go idiom and its
+      # error is genuinely uninteresting; everything else must be handled.
+      check-type-assertions: true
+      check-blank: true
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        # Writing to a log writer. 170 of the 255 initial findings were these:
+        # the destination is os.Stderr or an in-memory buffer, there is no
+        # recovery a caller could perform, and the alternative — `_, _ =` on
+        # every progress line — is noise that hides the returns that matter.
+        # The ones that DO matter (io.ReadAll, io.Copy, gz.Close, saveState)
+        # are not excluded and are still reported.
+        #
+        # KNOWN BLIND SPOT, because errcheck can only exclude by FUNCTION and
+        # not by destination (review). These three are excluded wherever they
+        # appear, so a future `fmt.Fprintf(f, …)` to a real *os.File — where a
+        # short write or a full disk genuinely matters — is silently unchecked
+        # too. Do not assume errcheck has your back on a file write through
+        # these: capture and handle the error explicitly there.
+        #
+        # Checked when this was written: every current call goes to os.Stderr,
+        # a strings.Builder, or a log writer. No real-file write relies on the
+        # exclusion today, so this is a trap for later, not a live gap.
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Fprint
+
+    exhaustive:
+      # Treat a switch with a default clause as exhaustive: the default IS the
+      # handling. Without this the linter fires on every defensive switch.
+      default-signifies-exhaustive: true
+
+    exhaustruct_v5:
+      # OPT-IN, per type. This is the scoped rollout, and it is the only shape
+      # of this linter that survives contact with an existing codebase.
+      #
+      # Measured on this module: unrestricted it reports 830 findings, because
+      # there are ~880 keyed composite literals and almost every one omits
+      # fields deliberately. Narrowing with enforce-patterns still left 99 — it
+      # did not restrict to the named type. A linter that loud gets switched off
+      # within a week, which is worse than never enabling it.
+      #
+      # explicit-mode checks ONLY types carrying an //exhaustruct:enforce
+      # directive above their declaration. Backlog today: zero. Put the
+      # directive on a struct the first time a silently zero-valued field
+      # causes a bug — that is the case this linter is worth having for, and
+      # the directive documents the decision where the struct is defined
+      # rather than in this file.
+      explicit-mode: true
+      # An empty literal says "defaults, please", which is a different statement
+      # from omitting one field of six.
+      allow-empty: true
+
+    revive:
+      # Naming and idiom only. Anything revive reports, Copilot must not.
+      rules:
+        - name: var-naming
+        - name: error-strings
+        - name: error-return
+        - name: receiver-naming
+        - name: indent-error-flow
+        - name: unexported-return
+
+    misspell:
+      # NO locale. Setting one turns misspell into a spelling-variant enforcer:
+      # `locale: UK` flagged 154 deliberate Americanisms in this codebase
+      # (serialized, normalizes, behavior) as errors. Unset, it reports only
+      # genuine misspellings, which is the class Copilot is being told not to
+      # report because this catches it.
+      ignore-rules: []
+
+  exclusions:
+    # Generated and vendored code is not ours to style.
+    generated: lax
+    rules:
+      # Tests deliberately build partial structs and ignore errors from
+      # setup helpers; holding them to exhaustruct and errcheck produces noise
+      # about code whose failure mode is a failing test.
+      - path: _test\.go
+        linters:
+          - exhaustruct_v5
+          - errcheck
+          - contextcheck
+
+formatters:
+  # v2 keeps formatters separate from linters. gofumpt is a stricter superset of
+  # gofmt, and it applies to the lines a branch changed. The workflow's own
+  # repo-wide `gofmt -l .` step stays: it is the one that keeps files nobody
+  # touched from drifting, which a changed-lines check cannot see.
+  enable:
+    - gofumpt
+
+issues:
+  # Owned here rather than on the command line, so CI and a local `make check`
+  # cannot drift apart: whatever this file says is what both enforce.
+  #
+  # new-from-rev reports only issues on lines a branch changed. That is what
+  # makes this gate adoptable on a codebase that predates it — the existing
+  # backlog is burned down with `make check-all` (which overrides this with an
+  # empty --new-from-rev), not dumped on whoever opens the next PR.
+  # STACKED BRANCHES: this is a diff against main, not against the branch you
+  # actually branched from (review). A PR stacked on another unmerged branch
+  # will therefore be judged on its parent's lines as well as its own, and the
+  # gate can flag code this PR never touched. Nothing is wrong when that
+  # happens — override the base for that run:
+  #
+  #     golangci-lint run --new-from-rev=origin/<parent-branch>
+  #
+  # This repo does stack (#116 on #115, #88 on #82, #90 on #79), so it is worth
+  # knowing before someone spends an afternoon on findings that are not theirs.
+  new-from-rev: origin/main
+  # No truncation. A capped report hides work and makes two runs disagree about
+  # how much is left to do.
+  max-issues-per-linter: 0
+  max-same-issues: 0

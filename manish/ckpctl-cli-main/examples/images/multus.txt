@@ -1,0 +1,17 @@
+# Multus CNI v4.3.0 (thick plugin) — image list for airgap bundling.
+#
+# One image, used by both the daemon container and the install-multus-binary
+# initContainer (verified 2026-08-19 against the real release asset:
+#   curl -sL -o multus-daemonset-thick.yml \
+#     https://raw.githubusercontent.com/k8snetworkplumbingwg/multus-cni/v4.3.0/deployments/multus-daemonset-thick.yml
+#   grep -o 'ghcr\.io/k8snetworkplumbingwg/[a-zA-Z0-9_.:/-]*' multus-daemonset-thick.yml | sort -u
+# ) — nothing here is guessed. The upstream manifest hardcodes the floating
+# tag ":snapshot-thick"; the embedded copy in internal/addon/ pins it to the
+# real release tag below (confirmed to exist on ghcr.io before pinning it).
+#
+# No CRD/CRs/other images: everything else Multus needs (the CRD, RBAC,
+# ConfigMap, DaemonSet) ships as plain YAML in the same manifest, not as a
+# container image.
+#
+# Feed to: ckpctl bundle create --images examples/images/multus.txt
+ghcr.io/k8snetworkplumbingwg/multus-cni:v4.3.0-thick

@@ -1,0 +1,7 @@
+# metrics-server chart 3.13.0 (coredgehelm) — image list for airgap bundling.
+#
+# Rendered (not hand-written) on 2026-07-13 via:
+#   helm pull oci://registry-1.docker.io/coredgehelm/metrics-server --version 3.13.0
+#   helm template metrics-server metrics-server-3.13.0.tgz -f <catalog values> \
+#     | grep -oE 'image: *"?\S+:\S+' | sed 's/image: *"*//' | sort -u
+docker.io/coredgeio/metrics-server:v0.7.2

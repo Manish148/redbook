@@ -1,0 +1,15 @@
+# Reviewers requested automatically on every pull request.
+#
+# GitHub requests a review from each name below as soon as a PR is opened, so
+# nobody has to remember to add reviewers by hand. Two things worth knowing:
+#
+#   * The PR author is never requested on their own PR — GitHub skips them.
+#   * This REQUESTS reviews; it does not require them. The `main` branch rule is
+#     what enforces the one approval needed to merge. To require that approval
+#     come from someone below, turn on "Require review from Code Owners" in that
+#     rule as well.
+#
+# Every name here must keep write access to the repository, or GitHub silently
+# ignores it — a code owner without write access is skipped with no warning.
+
+*  @rakeshkotian_coredge @kunal-saini_coredge @avinash_coredge

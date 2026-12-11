@@ -1,0 +1,27 @@
+# ceph-csi 3.17.0 against an EXTERNAL Ceph cluster — image list for airgap bundling.
+# Covers BOTH add-ons (ceph-csi-rbd and ceph-csi-cephfs); the two charts share
+# every image, so one list serves both.
+#
+# Rendered (not hand-written) on 2026-08-11 via:
+#   helm repo add ceph-csi https://ceph.github.io/csi-charts
+#   helm template ceph-csi-rbd    ceph-csi/ceph-csi-rbd    --version 3.17.0 \
+#     -f <ckpctl catalog values, see internal/addon/cephcsi.go> \
+#     | grep -oE '"?[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/[a-zA-Z0-9_.-]+)+:[a-zA-Z0-9._-]+"?' | tr -d '"' | sort -u
+#   helm template ceph-csi-cephfs ceph-csi/ceph-csi-cephfs --version 3.17.0 -f <same> | ...
+#
+# NOTE: no Ceph *server* image (quay.io/ceph/ceph) is listed. That is deliberate —
+# these add-ons only speak to a Ceph cluster that already exists elsewhere.
+# Standing up that cluster is out of ckpctl's scope (CLAUDE.md invariant #7).
+# The in-cluster alternative is the `rook-ceph` add-on, whose list DOES carry it.
+#
+# The csi-snapshotter tag below matches the external-snapshotter v8.5.0 that the
+# `snapshot-controller` add-on installs — keep them in step when bumping.
+#
+# Feed to: ckpctl bundle create --images examples/images/ceph-csi-external.txt \
+#   --charts ceph-csi-rbd-3.17.0.tgz,ceph-csi-cephfs-3.17.0.tgz
+quay.io/cephcsi/cephcsi:v3.17.0
+registry.k8s.io/sig-storage/csi-attacher:v4.11.0
+registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.16.0
+registry.k8s.io/sig-storage/csi-provisioner:v6.2.0
+registry.k8s.io/sig-storage/csi-resizer:v2.1.0
+registry.k8s.io/sig-storage/csi-snapshotter:v8.5.0

@@ -1,0 +1,76 @@
+{
+  "_comment": "Reference cluster-config for `ckpctl deploy --cluster-config this.json` (also validate/info/addon/uninstall). Shows EVERY field; trim to what you need. JSON has no comments, so each field is documented in README.md > Providing input > Install from a cluster-config file. This example is an ONLINE, HA (3 masters + 2 workers) Calico deploy. Fields for offline / kube-vip / kube-ovn are included with example values but are inert unless you switch to them. The SSH password is NEVER read from this file — pass --ssh-password or $CKP_SSH_PASSWORD at runtime.",
+
+  "masters": [
+    { "name": "master-1", "mgmt_ip": "10.0.0.11", "node_ip": "10.0.0.11", "role": "master" },
+    { "name": "master-2", "mgmt_ip": "10.0.0.12", "node_ip": "10.0.0.12", "role": "master" },
+    { "name": "master-3", "mgmt_ip": "10.0.0.13", "node_ip": "10.0.0.13", "role": "master" }
+  ],
+  "workers": [
+    { "name": "worker-1", "mgmt_ip": "10.0.0.21", "node_ip": "10.0.0.21", "role": "worker" },
+    { "name": "worker-2", "mgmt_ip": "10.0.0.22", "node_ip": "10.0.0.22", "role": "worker" }
+  ],
+
+  "vip": "10.0.0.100",
+  "schedule_on_master": false,
+
+  "k8s_version": "1.35.6",
+  "os": "ubuntu",
+  "byoh": true,
+  "byoh_image": "",
+  "byoh_tag": "",
+
+  "pod_cidr": "10.244.0.0/16",
+  "service_cidr": "10.96.0.0/12",
+
+  "cni": "calico",
+  "calico_version": "v3.30.6",
+  "calico_encapsulation": "VXLAN",
+  "calico_mtu": 0,
+  "cilium_version": "",
+  "kube_ovn_version": "v1.16.2",
+  "join_cidr": "100.64.0.0/16",
+  "ovn_tunnel_type": "geneve",
+  "network_interface": "",
+
+  "kube_vip": {
+    "enabled": true,
+    "version": "",
+    "interface": "",
+    "mode": "arp",
+    "services": false,
+    "leader_election": true
+  },
+
+  "registry": "",
+  "reg_user": "",
+  "reg_pass": "",
+  "registry_name": "",
+  "registry_node_ip": "",
+  "registry_plain": false,
+  "registry_insecure": false,
+  "registry_ca": "",
+  "pkg_mirror": "",
+  "apt_repo": "",
+  "apt_packages": [],
+
+  "hardening": "baseline",
+
+  "ssh_user": "ubuntu",
+  "ssh_key": "/home/ubuntu/.ssh/id_ed25519",
+
+  "dns": [],
+  "storage_backend": "",
+  "storage_endpoint": "",
+
+  "addons": [
+    "metallb",
+    "ingress-nginx",
+    "cert-manager",
+    "longhorn",
+    "monitoring"
+  ],
+  "addon_values": {
+    "metallb": "metallb-values.yaml"
+  }
+}

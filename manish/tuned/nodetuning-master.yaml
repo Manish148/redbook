@@ -1,0 +1,157 @@
+apiVersion: tuning.ckp.local/v1alpha1
+kind: NodeTuning
+metadata:
+  name: master-tuning
+
+spec:
+
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
+
+  profile: kubernetes-master
+
+  sysctl:
+
+    net.ipv4.ip_forward: "1"
+
+    net.bridge.bridge-nf-call-iptables: "1"
+    net.bridge.bridge-nf-call-ip6tables: "1"
+
+    net.ipv4.conf.all.rp_filter: "0"
+    net.ipv4.conf.default.rp_filter: "0"
+
+    net.core.somaxconn: "32768"
+    net.core.netdev_max_backlog: "16384"
+
+    net.ipv4.ip_local_port_range: "32768 65535"
+
+    net.ipv4.neigh.default.gc_thresh1: "2048"
+    net.ipv4.neigh.default.gc_thresh2: "4096"
+    net.ipv4.neigh.default.gc_thresh3: "8192"
+
+    vm.overcommit_memory: "1"
+    vm.dirty_ratio: "10"
+    vm.dirty_background_ratio: "5"
+
+    fs.inotify.max_user_watches: "1048576"
+    fs.inotify.max_user_instances: "8192"
+
+    net.netfilter.nf_conntrack_max: "1048576"
+
+    kernel.pid_max: "4194304"
+    kernel.threads-max: "4194304"
+
+  script: |
+    #!/bin/bash
+
+    echo "[k8s-master] Starting OS prerequisite configuration..."
+
+    # ============================================================
+    # 1. Disable swap
+    # ============================================================
+
+    if swapon --show | grep -q .; then
+        echo "[k8s-master] Swap is active - disabling swap..."
+        swapoff -a
+    else
+        echo "[k8s-master] Swap is already disabled - skipping swapoff."
+    fi
+
+    if grep -Eq '^[[:space:]]*[^#].*[[:space:]]swap[[:space:]]' /etc/fstab; then
+        echo "[k8s-master] Active swap entry found in /etc/fstab - commenting it..."
+        sed -i '/^[[:space:]]*[^#].*[[:space:]]swap[[:space:]]/ s/^/#/' /etc/fstab
+    else
+        echo "[k8s-master] No active swap entry in /etc/fstab - skipping."
+    fi
+
+    # ============================================================
+    # 2. Kernel modules
+    # ============================================================
+
+    for mod in overlay br_netfilter; do
+
+        if lsmod | grep -q "^${mod}[[:space:]]"; then
+            echo "[k8s-master] Module ${mod} is already loaded - skipping."
+        else
+            echo "[k8s-master] Loading module ${mod}..."
+            modprobe "${mod}"
+        fi
+
+    done
+
+    # ============================================================
+    # 3. Persist kernel modules
+    # ============================================================
+
+    MODULE_FILE="/etc/modules-load.d/k8s.conf"
+
+    echo "[k8s-master] Configuring ${MODULE_FILE}..."
+
+    printf '%s\n' \
+        "overlay" \
+        "br_netfilter" \
+        > "$MODULE_FILE"
+
+    # ============================================================
+    # 4. Configure user limits
+    # ============================================================
+
+    LIMITS_FILE="/etc/security/limits.d/kubernetes.conf"
+
+    echo "[k8s-master] Configuring ${LIMITS_FILE}..."
+
+    printf '%s\n' \
+        '* soft nofile 1048576' \
+        '* hard nofile 1048576' \
+        '* soft nproc unlimited' \
+        '* hard nproc unlimited' \
+        > "$LIMITS_FILE"
+
+    # ============================================================
+    # 5. Configure kubelet and containerd systemd limits
+    # ============================================================
+
+    SYSTEMD_CHANGED=0
+
+    for svc in kubelet containerd; do
+
+        if systemctl list-unit-files 2>/dev/null |
+           grep -q "^${svc}.service"; then
+
+            DROPIN_DIR="/etc/systemd/system/${svc}.service.d"
+            LIMITS_DROPIN="${DROPIN_DIR}/limits.conf"
+
+            echo "[k8s-master] Configuring ${svc} systemd limits..."
+
+            mkdir -p "$DROPIN_DIR"
+
+            printf '%s\n' \
+                '[Service]' \
+                'LimitNOFILE=1048576' \
+                'LimitNPROC=infinity' \
+                > "$LIMITS_DROPIN"
+
+            SYSTEMD_CHANGED=1
+
+        else
+
+            echo "[k8s-master] ${svc}.service not found - skipping."
+
+        fi
+
+    done
+
+    # ============================================================
+    # 6. Reload systemd
+    # ============================================================
+
+    if [ "$SYSTEMD_CHANGED" -eq 1 ]; then
+        echo "[k8s-master] Systemd configuration changed - reloading..."
+        systemctl daemon-reload
+    else
+        echo "[k8s-master] No systemd configuration changes."
+    fi
+
+    echo "[k8s-master] OS prerequisite configuration completed."
+
+    exit 0

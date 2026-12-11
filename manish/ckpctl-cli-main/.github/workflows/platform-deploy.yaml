@@ -1,0 +1,480 @@
+# Install, update or remove Cloud Orbiter on a cluster, by running ckpctl.
+#
+# The workflow holds no logic. Every step is a `ckpctl platform` call, so the
+# identical commands run at an airgapped customer site with no GitHub at all.
+# That is deliberate: the pipeline is a convenience wrapper, never the only way
+# to install.
+#
+# Runner: self-hosted, inside the target environment. GitHub-hosted runners
+# cannot reach a private cluster, the Chennai lab, or a VM with no public IP.
+# The runner is outbound-only — it polls GitHub over HTTPS and pulls jobs down,
+# so nothing inbound is opened and the cluster never talks to GitHub.
+#
+# Per-environment secrets live in a GitHub Environment of the same name, so
+# adding an environment needs no change to this file:
+# An environment supplies ONE of these two ways to reach its cluster:
+#   KUBECONFIG        preferred: everything `platform` does is an ordinary
+#                     Kubernetes call, so this needs no route to the machines and
+#                     is a scoped, revocable credential rather than a key to the
+#                     control plane
+#   CLUSTER_CONFIG    the cluster-config JSON (same shape as ckpctl-state.json),
+#                     with SSH_PRIVATE_KEY — for a cluster whose API is not
+#                     reachable, and required for the node-level registry step
+#   SSH_PRIVATE_KEY   key for the node user named in that config
+#   REGISTRY_USER     optional: only when the payload's registry is private
+#   REGISTRY_PASSWORD optional: its password
+#   PLATFORM_ADMIN_PASSWORD
+#                     REQUIRED for `bootstrap`. Without it ckpctl generates the
+#                     first admin password and prints it, and a printed
+#                     credential in Actions is a credential in the job log for as
+#                     long as the log is kept — readable by everyone with repo
+#                     read access, and copied into any downloaded log archive.
+#                     Supplying it keeps the value in the Environment, where it
+#                     is masked in the log and can be rotated in one place.
+#
+# That is the whole list. ckpctl is built from source here rather than
+# downloaded, so no release-asset token is needed, and the runner needs nothing
+# pre-installed beyond what the actions bring with them.
+name: platform-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment — must match a GitHub Environment holding its secrets"
+        required: true
+        type: string
+      action:
+        description: "What to do"
+        required: true
+        type: choice
+        options: [status, preflight, bootstrap, upgrade, uninstall]
+        default: status
+      payload:
+        description: "Digest-pinned payload (bootstrap/upgrade only), e.g. docker.io/coredgeio/ckp-payload@sha256:..."
+        required: false
+        type: string
+        default: ""
+      pull_through:
+        # A payload names its registry in every image reference, fixed at build
+        # time. This is how one build reaches a site that pulls from elsewhere —
+        # a Harbor proxy-cache project, say — without rebuilding it per site.
+        # The images keep their names; only where the nodes fetch them changes.
+        #
+        # Written "<named>=<mirror>" when the registry the payload NAMES is not
+        # the one this run FETCHES the payload from. Those two come apart exactly
+        # when a mirror is in play: the artifact may be pulled from Harbor while
+        # every image inside it still says docker.io. Assuming they are the same
+        # writes the mirror for the wrong registry, and the failure appears later
+        # as nodes unable to pull, pointing at the wrong place.
+        #
+        # With no "=", the registry in the payload reference is assumed.
+        description: >-
+          Optional mirror the NODES pull through, e.g. "docker.io=registry.coredge.io/cdc".
+          Leave empty to pull from the registry the payload names.
+        required: false
+        type: string
+        default: ""
+      ckpctl_version:
+        description: "ckpctl release to run — a tag, or 'nightly'. Ignored when ckpctl_ref is set."
+        required: false
+        type: string
+        default: nightly
+      ckpctl_ref:
+        description: >-
+          Build ckpctl from this branch, tag or SHA instead of downloading a release.
+          Use it to try a change before it is merged — a fix is not released until
+          it lands on main, so without this every pull request is untestable here.
+        required: false
+        type: string
+        default: ""
+      wait:
+        description: "How long to wait for the platform to become Ready (bootstrap/upgrade)"
+        required: false
+        type: string
+        default: 30m
+      runner:
+        description: "Runner label for this environment"
+        required: false
+        type: string
+        default: self-hosted
+
+permissions:
+  contents: read
+
+# One run per environment. Two deploys racing the same cluster fight over the
+# same object, and the loser's payload is the one left recorded.
+concurrency:
+  group: platform-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ${{ inputs.runner }}
+    # Binds the run to the GitHub Environment of the same name. That is where
+    # the per-environment secrets live, and it is also where a required
+    # reviewer is configured — which is how `uninstall` gets an approval gate
+    # without this workflow knowing anything about who may approve it.
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 90
+    steps:
+      # Inputs reach the shell through env:, never through an expression inside
+      # a run: block. An expression is substituted as script text before the
+      # shell parses it, so a crafted value would execute rather than be read.
+      - name: check the inputs make sense together
+        env:
+          ACTION: ${{ inputs.action }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          case "$ACTION" in
+            bootstrap|upgrade)
+              if [ -z "$PAYLOAD" ]; then
+                echo "::error::$ACTION needs --payload"; exit 1
+              fi
+              # The CRD rejects a tag, and finding that out after the operator
+              # is installed is a worse place to learn it.
+              case "$PAYLOAD" in
+                *@sha256:*) ;;
+                *) echo "::error::payload must be digest-pinned (…@sha256:…), not a tag"; exit 1 ;;
+              esac
+              ;;
+          esac
+
+      # ckpctl is built here from source, always — for a release tag as much as
+      # for an unmerged branch.
+      #
+      # It used to download a release asset with `gh`, and that made the GitHub
+      # CLI a silent prerequisite of every runner. The org's own runners do not
+      # have it: run 32355429296 died with "gh: command not found" before it
+      # reached the cluster. A pipeline meant to be handed to the team cannot
+      # depend on tools that happen to be on one machine, and asking for `gh` to
+      # be installed everywhere trades one hidden prerequisite for another.
+      #
+      # Building instead needs nothing pre-installed: actions/setup-go fetches
+      # its own toolchain, and ckpctl is stdlib-only with CGO off, so the build
+      # takes seconds and is byte-reproducible from a tag. It also removes the
+      # need for a token that can read release assets.
+      #
+      # `ckpctl_ref` wins when set — that is how a change is tried BEFORE it is
+      # merged, since a fix is not released until it lands on main and "merge it
+      # to find out" is the wrong order.
+      - name: work out which ckpctl to build
+        id: pick
+        env:
+          CKPCTL_REF: ${{ inputs.ckpctl_ref }}
+          CKPCTL_VERSION: ${{ inputs.ckpctl_version }}
+        run: |
+          if [ -n "$CKPCTL_REF" ]; then
+            ref="$CKPCTL_REF"
+          elif [ "$CKPCTL_VERSION" = "nightly" ] || [ -z "$CKPCTL_VERSION" ]; then
+            # "nightly" has always meant the tip of main, which is what the
+            # nightly release is cut from.
+            ref="main"
+          else
+            ref="$CKPCTL_VERSION"
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "building ckpctl from: $ref"
+
+      - name: check out ckpctl at that ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
+          path: ckpctl-src
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ckpctl-src/go.mod
+
+      - name: build ckpctl
+        env:
+          PICKED_REF: ${{ steps.pick.outputs.ref }}
+        run: |
+          cd ckpctl-src
+          # Through the Makefile, so the binary carries the same version, commit
+          # and date stamps a release does. A bare `go build` leaves it reporting
+          # "dev", and the step below prints that to say what is about to touch
+          # the cluster — a stamp that says nothing defeats the point.
+          make build VERSION="$PICKED_REF"
+          install -m 0755 dist/ckpctl "$RUNNER_TEMP/ckpctl"
+          echo "built ckpctl from ${PICKED_REF} at $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: report which ckpctl is about to run
+        run: |
+          # Say it out loud. Running the wrong binary against a cluster is the
+          # kind of mistake that is only obvious afterwards.
+          echo "ckpctl: $("$RUNNER_TEMP/ckpctl" version 2>&1 | head -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # An environment supplies EITHER a kubeconfig or a cluster config plus an
+      # ssh key, and which one it has decides how ckpctl reaches the cluster.
+      #
+      # Prefer the kubeconfig. Everything `platform` does is an ordinary
+      # Kubernetes call, so it needs no route to the machines — which is what
+      # makes a cluster on a private network manageable from a runner that can
+      # only see its API endpoint. It is also the smaller credential: scoped and
+      # revocable, where an ssh key to the control plane is the cluster, its data
+      # and its certificates.
+      #
+      # The ssh path stays for clusters whose API is not reachable, and for the
+      # node-level step below, which no kubeconfig can do.
+      - name: write the cluster credentials
+        id: creds
+        env:
+          KUBECONFIG_SECRET: ${{ secrets.KUBECONFIG }}
+          CLUSTER_CONFIG: ${{ secrets.CLUSTER_CONFIG }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          umask 077
+          if [ -n "$KUBECONFIG_SECRET" ]; then
+            printf '%s\n' "$KUBECONFIG_SECRET" > "$RUNNER_TEMP/kubeconfig"
+            chmod 600 "$RUNNER_TEMP/kubeconfig"
+            echo "mode=kubeconfig" >> "$GITHUB_OUTPUT"
+            echo "reaching the cluster over its API"
+          elif [ -n "$CLUSTER_CONFIG" ] && [ -n "$SSH_PRIVATE_KEY" ]; then
+            printf '%s' "$CLUSTER_CONFIG" > "$RUNNER_TEMP/cluster-config.json"
+            printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/id_deploy"
+            chmod 600 "$RUNNER_TEMP/id_deploy"
+            echo "mode=ssh" >> "$GITHUB_OUTPUT"
+            echo "reaching the cluster over ssh to its nodes"
+          else
+            echo "::error::environment '${{ inputs.environment }}' has neither KUBECONFIG nor CLUSTER_CONFIG+SSH_PRIVATE_KEY"
+            exit 1
+          fi
+
+      # Written once and reused, so every step below says how to reach the
+      # cluster the same way and the two modes cannot drift apart.
+      - name: settle how ckpctl is called
+        id: how
+        env:
+          MODE: ${{ steps.creds.outputs.mode }}
+        run: |
+          if [ "$MODE" = kubeconfig ]; then
+            echo "args=--kubeconfig $RUNNER_TEMP/kubeconfig" >> "$GITHUB_OUTPUT"
+          else
+            echo "args=--cluster-config $RUNNER_TEMP/cluster-config.json --ssh-key $RUNNER_TEMP/id_deploy" >> "$GITHUB_OUTPUT"
+          fi
+
+      # In kubeconfig mode every platform call shells out to kubectl ON THE
+      # RUNNER, and this job installs only Go. A minimal self-hosted runner —
+      # exactly what this workflow targets, which is why ckpctl is built from
+      # source rather than downloaded — then failed every command with
+      # "kubectl: command not found", deep inside the run rather than here.
+      # Found in review.
+      #
+      # Not needed in ssh mode: there kubectl runs on the control-plane node.
+      - name: ensure kubectl is available (kubeconfig mode)
+        if: steps.creds.outputs.mode == 'kubeconfig'
+        run: |
+          if command -v kubectl >/dev/null 2>&1; then
+            echo "kubectl already present: $(kubectl version --client -o yaml 2>/dev/null | head -2 | tr '\n' ' ')"
+            exit 0
+          fi
+          # Best effort: an airgapped runner will not reach dl.k8s.io, and that
+          # is a runner prerequisite rather than something this job can solve.
+          ver="$(curl -fsSL --max-time 20 https://dl.k8s.io/release/stable.txt 2>/dev/null || true)"
+          if [ -n "$ver" ] && curl -fsSL --max-time 60 -o "$RUNNER_TEMP/kubectl" \
+               "https://dl.k8s.io/release/$ver/bin/linux/amd64/kubectl" 2>/dev/null; then
+            chmod +x "$RUNNER_TEMP/kubectl"
+            echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+            echo "installed kubectl $ver"
+            exit 0
+          fi
+          echo "::error::this environment uses a kubeconfig, so ckpctl runs kubectl on THIS runner," \
+               "and kubectl is not installed here. It could not be downloaded either (offline runner?)." \
+               "Install kubectl on the runner, or give the environment a CLUSTER_CONFIG + SSH_PRIVATE_KEY" \
+               "so the commands run on the control-plane node instead."
+          exit 1
+
+      - name: record what is running now, before changing it
+        # Captured BEFORE the change so a rollback target exists. After an
+        # upgrade the previous digest is gone, and recovering it means reading
+        # someone's scrollback.
+        continue-on-error: true
+        env:
+          HOW: ${{ steps.how.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086 — HOW is a deliberate argument list
+          "$RUNNER_TEMP/ckpctl" platform status $HOW | tee "$RUNNER_TEMP/before.txt"
+          {
+            echo "### Before"
+            echo '```'
+            cat "$RUNNER_TEMP/before.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A payload in a private registry has two separate reachability problems,
+      # and solving only one leaves an install that fails halfway.
+      #
+      #   1. THIS RUNNER must pull the payload artifact to read the manifest and
+      #      the trust root. That is --registry-user/--registry-password below.
+      #   2. EVERY NODE must pull the ~40 component images that the payload names.
+      #      containerd does that itself, long after ckpctl has finished, so a
+      #      credential held only by the runner does not help. That is what
+      #      `registry-auth` writes onto the nodes.
+      #
+      # The registry host is taken from the payload reference rather than being
+      # configured separately: the credential is for wherever the payload lives,
+      # so there is no second setting to keep in step. ckpctl already knows that
+      # Docker Hub authenticates under its API host rather than the name written
+      # in a reference, so "docker.io" needs no special handling here.
+      #
+      # Skipped when the environment has no REGISTRY_USER — a public or anonymous
+      # registry needs none of this. The test is done in the shell, not in an
+      # `if:`, because the secrets context is not dependable in step conditions;
+      # an empty secret there would silently skip the step on some runners and
+      # not others, and the symptom would appear much later as nodes unable to
+      # pull.
+      - name: point the nodes at the registry they should pull from
+        env:
+          ACTION: ${{ inputs.action }}
+          PAYLOAD: ${{ inputs.payload }}
+          PULL_THROUGH: ${{ inputs.pull_through }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          MODE: ${{ steps.creds.outputs.mode }}
+          SSH_KEY_PATH: ${{ runner.temp }}/id_deploy
+        run: |
+          case "$ACTION" in
+            bootstrap|upgrade) ;;
+            *) echo "not an install — nothing to configure"; exit 0 ;;
+          esac
+
+          # This step edits each machine's container settings, which has no
+          # Kubernetes API — so unlike everything else here it genuinely needs
+          # ssh, and an environment reached over its API cannot do it.
+          #
+          # That is not a gap so much as a different lifecycle: where a cluster
+          # pulls from is set when it is built or when a registry changes, not on
+          # every upgrade. Skipping is therefore correct, but it must be SAID: a
+          # cluster that has never been given the credential will fail later, in
+          # the nodes, long after this run reports success.
+          if [ "$MODE" != ssh ]; then
+            echo "::notice::reached over the API, so the machines' registry settings are left alone."
+            echo "If this cluster has never been given them, run once from somewhere with ssh access:"
+            echo "  ckpctl registry-mirror --upstream <named> --mirror <mirror> --cluster-config <cfg> --ssh-key <key>"
+            echo "  ckpctl registry-auth   --registry <mirror-host> --reg-user <user> --reg-pass <pass> --cluster-config <cfg> --ssh-key <key>"
+            exit 0
+          fi
+
+          # Where THIS run pulls the artifact from, using the SAME rule as
+          # oci.ParseRef: the first path segment is a registry only if it holds a
+          # dot or a colon (or is localhost); otherwise it is a Docker Hub
+          # namespace and the registry is docker.io. Taking the first segment
+          # blindly turned "coredgeio/ckp-payload@sha256:..." into a registry
+          # called "coredgeio", so the mirror and the pull credential were
+          # configured for a host that does not exist — and the nodes then failed
+          # to pull, pointing at the wrong place. Found in review.
+          first="${PAYLOAD%%/*}"
+          case "$first" in
+            *.*|*:*|localhost) fetched_from="$first" ;;
+            *)                 fetched_from="docker.io" ;;
+          esac
+          if [ "$first" = "$PAYLOAD" ]; then fetched_from="docker.io"; fi   # no "/" at all
+
+          if [ -n "$PULL_THROUGH" ]; then
+            case "$PULL_THROUGH" in
+              *=*) named="${PULL_THROUGH%%=*}"; mirror="${PULL_THROUGH#*=}" ;;
+              *)   named="$fetched_from";       mirror="$PULL_THROUGH" ;;
+            esac
+            echo "images inside the payload name $named; nodes will pull them through $mirror"
+            "$RUNNER_TEMP/ckpctl" registry-mirror \
+              --cluster-config "$RUNNER_TEMP/cluster-config.json" \
+              --ssh-key "$SSH_KEY_PATH" \
+              --upstream "$named" \
+              --mirror "$mirror"
+            # With a mirror the nodes never contact the named registry at all, so
+            # the credential belongs to the MIRROR. The other way round
+            # authenticates against a host nobody calls, and the pulls fail
+            # unauthorized against the one they do.
+            cred_host="${mirror%%/*}"
+          else
+            cred_host="$fetched_from"
+          fi
+
+          if [ -z "$REGISTRY_USER" ]; then
+            echo "no REGISTRY_USER for this environment — assuming $cred_host allows anonymous pulls"
+            exit 0
+          fi
+          echo "registry credential for: $cred_host"
+          "$RUNNER_TEMP/ckpctl" registry-auth \
+            --cluster-config "$RUNNER_TEMP/cluster-config.json" \
+            --ssh-key "$SSH_KEY_PATH" \
+            --registry "$cred_host" \
+            --reg-user "$REGISTRY_USER" \
+            --reg-pass "$REGISTRY_PASSWORD"
+
+      - name: run the action
+        env:
+          ACTION: ${{ inputs.action }}
+          PAYLOAD: ${{ inputs.payload }}
+          WAIT: ${{ inputs.wait }}
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          ADMIN_PASSWORD: ${{ secrets.PLATFORM_ADMIN_PASSWORD }}
+          HOW: ${{ steps.how.outputs.args }}
+        run: |
+          # shellcheck disable=SC2086 — HOW is a deliberate argument list
+          set -- platform "$ACTION" $HOW
+          case "$ACTION" in
+            bootstrap|upgrade)
+              set -- "$@" --payload "$PAYLOAD" --wait "$WAIT"
+              # Only when set: passing empty strings would turn an anonymous pull
+              # into an authenticated one with no credentials, which some
+              # registries reject outright rather than falling back.
+              if [ -n "$REGISTRY_USER" ]; then
+                set -- "$@" --registry-user "$REGISTRY_USER" \
+                            --registry-password "$REGISTRY_PASSWORD"
+              fi
+              ;;
+            # --yes is required by the command itself; the approval that matters
+            # is the GitHub Environment reviewer on this job.
+            uninstall)         set -- "$@" --yes ;;
+          esac
+          if [ "$ACTION" = bootstrap ]; then
+            # Never let ckpctl generate this one here. It prints a generated
+            # password so the operator can save it, and in Actions "printed"
+            # means kept in the job log — readable by everyone with repo read
+            # access, and copied into any log download. ckpctl keeping it out of
+            # its own transcript does not help when the whole stream is the log.
+            # Requiring the secret keeps the value masked and rotatable in one
+            # place.
+            if [ -z "$ADMIN_PASSWORD" ]; then
+              echo "::error::bootstrap needs a PLATFORM_ADMIN_PASSWORD secret in this environment." \
+                   "Without it ckpctl generates the first admin password and prints it, which would" \
+                   "store that credential in this job log. Add the secret (12+ characters) and re-run."
+              exit 1
+            fi
+            # Through CKP_ADMIN_PASSWORD, not --admin-password: the flag would put
+            # the credential in ckpctl's argv, where `ps` shows it to every local
+            # user on the runner. Same convention as CKP_SSH_PASSWORD.
+            export CKP_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+          fi
+          "$RUNNER_TEMP/ckpctl" "$@"
+
+      - name: record what is running now
+        if: always()
+        continue-on-error: true
+        env:
+          HOW: ${{ steps.how.outputs.args }}
+        run: |
+          {
+            echo "### After"
+            echo '```'
+            # shellcheck disable=SC2086 — HOW is a deliberate argument list
+            "$RUNNER_TEMP/ckpctl" platform status $HOW || echo "status unavailable"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: remove the credentials from the runner
+        # A self-hosted runner keeps its working directory between jobs, so
+        # anything left here is readable by the next workflow that runs on it.
+        if: always()
+        run: rm -f "$RUNNER_TEMP/id_deploy" "$RUNNER_TEMP/cluster-config.json" "$RUNNER_TEMP/kubeconfig"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-log-${{ inputs.environment }}-${{ inputs.action }}
+          path: ckpctl-run-*.log
+          if-no-files-found: ignore

@@ -1,0 +1,17 @@
+# CDI v1.65.0 (Containerized Data Importer) — image list for airgap bundling.
+#
+# Unlike KubeVirt, ALL 7 CDI images are hardcoded in the operator manifest's
+# env vars (verified 2026-07-07 against the real release asset:
+#   curl -sL -o cdi-operator.yaml \
+#     https://github.com/kubevirt/containerized-data-importer/releases/download/v1.65.0/cdi-operator.yaml
+#   grep -o 'quay\.io/kubevirt/[a-zA-Z0-9_.:/-]*' cdi-operator.yaml | sort -u
+# ) — nothing here is guessed.
+#
+# Feed to: ckpctl bundle create --images examples/images/cdi.txt
+quay.io/kubevirt/cdi-apiserver:v1.65.0
+quay.io/kubevirt/cdi-cloner:v1.65.0
+quay.io/kubevirt/cdi-controller:v1.65.0
+quay.io/kubevirt/cdi-importer:v1.65.0
+quay.io/kubevirt/cdi-operator:v1.65.0
+quay.io/kubevirt/cdi-uploadproxy:v1.65.0
+quay.io/kubevirt/cdi-uploadserver:v1.65.0

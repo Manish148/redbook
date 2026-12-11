@@ -1,0 +1,22 @@
+# build output
+/dist/
+
+# deploy checkpoint / state
+ckpctl-state.json
+*.state.json
+
+# per-run command transcripts (written by every mutating command)
+ckpctl-run-*.log
+
+# local env / scratch
+*.env
+*.tar.gz
+
+# macOS
+.DS_Store
+
+# internal working notes / offline runbooks — kept local, not version-controlled
+/docs/internal/
+
+# Per-run tee logs written by deploy/addon/node/platform commands into the CWD.
+ckpctl-run-*.log

@@ -1,0 +1,32 @@
+# OpenStack Cinder CSI — backend config.
+# Install:  ckpctl addon install cinder-csi --values examples/cinder-csi-values.yaml <inventory>
+# (merged AFTER the catalog's image defaults; only fill in your OpenStack creds.)
+#
+# Prefer an APPLICATION CREDENTIAL over a personal password — scoped, revocable,
+# and no user password stored in the cluster:
+#   openstack application credential create ckp-cinder     # prints id + secret
+# then use the two application-credential lines below INSTEAD of
+# username/password/domain-name/tenant-id.
+#
+# Identify the project by ID, not name: tenant-name resolves inside one domain
+# and fails with 401 when the project lives elsewhere (live-verified).
+# Get it with: openstack project show <name> -f value -c id
+secret:
+  enabled: true
+  hostMount: false
+  create: true
+  filename: cloud.conf
+  name: cinder-csi-cloud-config
+  data:
+    cloud.conf: |-
+      [Global]
+      auth-url=https://<keystone-host>:5000/v3
+      username=<os-username>
+      password=<os-password>
+      region=RegionOne
+      domain-name=Default
+      tenant-id=<os-project-id>
+      tls-insecure=true
+      # application-credential alternative (replace the four lines above):
+      # application-credential-id=<id>
+      # application-credential-secret=<secret>

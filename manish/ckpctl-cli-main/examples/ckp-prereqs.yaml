@@ -1,0 +1,73 @@
+# Sample CKP prerequisites form (consumed by: ckpctl deploy --prereq this.yaml)
+#
+# ckpctl reads the `customer:` and `ckp:` blocks and maps them to its inventory.
+# A form may also carry other sections (CSI, MetalLB, proxy, add-ons, platform
+# services like S3/Keycloak/SMTP): ckpctl prints those as "not handled" and skips
+# them — it never errors on extra keys.
+#
+# NOTE: this mirrors the form's machine output — values are plain `key: "value"`
+# with no inline comments (a '#' is treated as part of the value, since it may
+# appear inside a password or URL).
+
+customer:
+  name: "Example Org"
+  code: "example"
+  environment: "production"
+
+ckp:
+  # selected_os: ubuntu | rhel (aliases rocky/redhat)
+  selected_os: "ubuntu"
+  # k8s_version: an apt-style "-NN" suffix is stripped (1.34.3-00 -> 1.34.3)
+  k8s_version: "1.34.3-00"
+  # ckp_distro: "yes" installs the signed CKP (BYOH) distribution
+  ckp_distro: "yes"
+
+  # auth_method: "ssh-key" (password auth is reported as unsupported)
+  auth_method: "ssh-key"
+  ansible_user: "ubuntu"
+  ansible_ssh_key_path: "/home/ubuntu/.ssh/ckp_id"
+
+  master_nodes:
+    - "10.10.227.95"
+    - "10.10.227.96"
+    - "10.10.227.97"
+  worker_nodes:
+    - "10.10.227.147"
+    - "10.10.227.148"
+
+  # vip: control-plane virtual IP on the cluster network; network_interface optional
+  vip: "10.10.227.120"
+  network_interface: "ens160"
+
+  # selected_cni: calico | cilium ; cni_version "3.30.5" maps to v3.30.5
+  selected_cni: "calico"
+  cni_version: "3.30.5"
+  calico_encapsulation: "VXLAN"
+  pod_network_cidr: "10.244.0.0/16"
+
+  # apiserver_cert_sans: EXTRA names/IPs for the kube-apiserver certificate, on
+  # top of the ones kubeadm adds itself (node names, service IP, master advertise
+  # IPs, the vip above). Needed when the API is also reached over a public DNS
+  # name or a load-balancer address. Set it HERE, at install time — adding a SAN
+  # later means regenerating certs on every master. Omit the key if not needed.
+  # apiserver_cert_sans:
+  #   - "api.mgmt.example.com"
+  #   - "203.0.113.10"
+
+  registry:
+    # use_local_reg: "yes" -> airgap mirror (seed it first with `ckpctl mirror`)
+    use_local_reg: "no"
+    docker_reg: "docker.io"
+    docker_repo: "coredgeio"
+    reg_username: ""
+    reg_password: ""
+
+  # ── Read but NOT handled by ckpctl yet — reported, then skipped ──
+  metallb:
+    enabled: false
+  proxy:
+    enabled: false
+  components:
+    k8s_csi_driver: ""
+    enable_nginx_ingress: "no"
+    enable_metrics_server: "no"
